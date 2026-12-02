@@ -187,8 +187,9 @@ def _couvert(texte):
 
 # « Varier la tenue » : a texte egal, Z-Image redessine presque le meme vetement. Chaque planche tire une couleur, une matiere
 # et (sous-vetement, maillot) une coupe du haut, ajoutees apres la tenue saisie ; ce que la tenue dit deja n'est pas tire.
-COULEURS = ("black", "white", "red", "navy blue", "emerald green", "burgundy", "blush pink", "ivory", "lavender", "champagne",
-            "deep purple", "sky blue", "beige", "coral", "olive green", "charcoal grey")
+# ni beige ni champagne : sa couleur de peau deteint deja sur les vetements, qui sortent beiges quand la tenue ne dit pas de couleur
+COULEURS = ("black", "white", "red", "navy blue", "emerald green", "burgundy", "blush pink", "lavender", "cobalt blue",
+            "deep purple", "sky blue", "coral", "olive green", "charcoal grey", "mustard yellow", "teal")
 COULEUR_MOTS = re.compile(r"\b(black|white|red|blue|green|pink|ivory|purple|lavender|beige|grey|gray|yellow|orange|brown|gold|silver|"
                           r"burgundy|coral|champagne|cream|navy|teal|turquoise|print|striped|floral|polka)\b", re.I)
 LINGE = re.compile(r"lingerie|\bbra\b|bralette|panties|underwear|thong|corset|bodysuit|teddy|negligee|babydoll|bustier", re.I)
@@ -208,7 +209,10 @@ def _varier(tenue, r):
     if not MATIERE_MOTS.search(tenue) and not bain:
         plus.append(r.choice(MATIERES_LINGE if linge else MATIERES))
     coupe = "" if COUPE_MOTS.search(tenue) else r.choice(COUPES_BAIN) if bain else r.choice(COUPES_LINGE) if linge else ""
-    return ", ".join(x for x in (tenue, " ".join(plus) and "in " + " ".join(plus), coupe) if x)
+    # couleur et matiere devant le vetement (« wearing red satin bra… ») : dites apres, elles pesaient moins que la couleur de peau
+    m = re.match(r"(wearing\s+)(?:(?:a|an)\s+)?", tenue, re.I)
+    t = f"{m[1] if m else 'wearing '}{' '.join(plus)} {tenue[m.end():] if m else tenue}" if plus else tenue
+    return ", ".join(x for x in (t, coupe) if x)
 
 
 def _couverte(tenue):
