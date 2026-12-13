@@ -76,9 +76,39 @@ class Vie:
         if slug:
             c = self._cv(slug)
             d = c.d / "intime"
-            out |= {"fiche": c.fiche(), "journal": c.journal()[-60:], "lieux": [str(x).split("|")[0].strip() for x in c.casting().get("lieux") or []],
+            out |= {"fiche": c.fiche(), "journal": c.journal()[-60:], "commandes": self.commandes(slug), "lieux": [str(x).split("|")[0].strip() for x in c.casting().get("lieux") or []],
                     "intime": {"socle": (d / "socle.txt").stat().st_size if (d / "socle.txt").exists() else 0,
                                "journal": sum(1 for _ in open(d / "journal.jsonl", encoding="utf-8")) if (d / "journal.jsonl").exists() else 0}}
+        return out
+
+    def commandes(self, slug):
+        """Etat des commandes de script d'un personnage. Une commande est livree quand un script depose a la Production
+        la nomme dans sa note (« commande <id> ») : c'est ainsi que le scenariste repond."""
+        out, deps = {}, None
+        for f in sorted((self.commun / "commandes").glob(f"{slug}_*.json")):
+            try:
+                c = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if c.get("etat") == "a_ecrire":
+                if deps is None:
+                    try:
+                        deps = [(str(x.get("note") or ""), x.get("fichier"), x.get("projet") or "", x.get("erreur") or "") for x in self.at.depots()]
+                    except Exception:
+                        deps = []
+                for note, fichier, projet, erreur in deps:
+                    if re.search(rf"commande {re.escape(f.stem)}\b", note):
+                        c |= {"etat": "livree", "fichier": fichier, "projet": projet, "livree": int(time.time())}
+                        try:
+                            f.write_text(json.dumps(c, ensure_ascii=False, indent=1), encoding="utf-8")
+                        except OSError:
+                            pass
+                        break
+            out[f.stem] = {"etat": c.get("etat"), "projet": c.get("projet") or ""}
+            try:  # question ou refus du scenariste, a la place d'un script
+                out[f.stem]["question"] = _c((self.at.dd / f"{f.stem}.question.txt").read_text(encoding="utf-8"), 800)
+            except (OSError, ValueError):
+                pass
         return out
 
     # --- lecture privee : pour la page du proprietaire seulement --------------------------------------------

@@ -431,6 +431,11 @@ une commande de script est deposee dans `server/data/vie/commandes/<slug>_<date>
 - `volet_intime` et `journal_intime` : chemins (depuis la racine du depot) de deux fichiers ecrits par le proprietaire et par
   l'ecrivain, a lire avant d'ecrire un script de niveau 2 ou plus : comment elle est dans l'intimite, et ce qu'elle a retenu
   de ses seances precedentes. Vides si le fichier n'existe pas. Lecture seule.
+- **Repondre** : la reponse a une commande est le script lui-meme. La `note` du bloc `atelier` commence par `commande <id>`
+  (exemple : `note: "commande luz_2026-12-14_1 : seance du soir dans la chambre louee"`) ; la page Vie marque alors la commande
+  « script livre » et le proprietaire la retrouve dans la Production. Pour refuser ou poser une question, pas de script :
+  deposer `server/jobs/atelier/<id>.question.txt` (texte libre, quelques lignes, tous publics) ; le proprietaire et l'assistant le lisent.
+  Il n'y a pas d'autre canal : ne rien ecrire dans `server/data/`.
 - Une commande par video. Les commandes dont `etat` vaut `a_ecrire` sont a prendre, de la plus ancienne a la plus recente.
 
 ## Livrer un script a la Production

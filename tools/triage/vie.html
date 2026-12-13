@@ -44,11 +44,14 @@ function rendre() {
 }
 
 // --- Journal -----------------------------------------------------------------------------------------
-function bon(b) {
+function bon(b, i, date) {
+  const cmd = (E.commandes || {})[`${slug}_${date}_${i + 1}`];
+  const sc = !cmd ? '' : cmd.etat === 'livree' ? ` <span class="badge v">script livré${cmd.projet ? ' · ' + esc(cmd.projet) : ''}</span>` : ' <span class="badge">script commandé</span>';
   const st = b.fait === true ? '<span class="badge v">fait</span>' : b.fait === false ? '<span class="badge">pas fait</span>' : '<span class="badge">attend l\'écrivain</span>';
-  return `<div class="bon"><b>${b.quoi === 'video' ? 'Vidéo' : 'Photo'} · ${esc(b.pour)} · niveau ${b.niveau}</b> ${st}<br>
+  return `<div class="bon"><b>${b.quoi === 'video' ? 'Vidéo' : 'Photo'} · ${esc(b.pour)} · niveau ${b.niveau}</b> ${st}${sc}<br>
     <span class="mut">${esc([b.lieu, b.moment, b.lumiere, b.humeur, b.cadrage].filter(Boolean).join(' · '))}</span>
     ${b.tenue ? `<br>Tenue : ${esc(b.tenue)}` : ''}${b.legende ? `<br>Légende : « ${esc(b.legende)} »` : ''}
+    ${cmd && cmd.question ? `<br><span class="badge">question du scénariste</span> ${esc(cmd.question)}` : ''}
     ${b.cartes && b.cartes.length ? `<br><span class="mut">Cartes ${b.cartes.join(', ')} · ${b.duree_min} min</span>` : ''}</div>`;
 }
 function vueJournal() {
@@ -69,7 +72,7 @@ function vueJournal() {
       <h4>Le matin</h4><p>${esc(j.matin.pensee)}</p>
       <h4>Dans la journée${j.journee.change ? ' (elle change son plan)' : ''}</h4><p>${esc(j.journee.pensee)}</p><p class="mut">${esc(j.journee.decision)}</p>
       <h4>Le soir</h4><p>${esc(j.soir.recit)}</p><p class="mut">À retenir : ${esc(j.soir.retenir)}</p>
-      ${j.bons.length ? `<h4>Bons de tournage</h4>${j.bons.map(bon).join('')}` : ''}
+      ${j.bons.length ? `<h4>Bons de tournage</h4>${j.bons.map((b, i) => bon(b, i, j.date)).join('')}` : ''}
       <div class="row"><span class="sp"></span>${bi('supprimer', 'Retirer cette journée', `data-a="retirer" data-d="${j.date}"`)}</div></details>`).join('') || '<p class="mut">Aucune journée écrite.</p>'}`;
 }
 
