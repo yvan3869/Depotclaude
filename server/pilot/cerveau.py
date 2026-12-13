@@ -336,6 +336,7 @@ class Cerveau:
         if _c(soir.get("marquant")):
             f["durables"] = (f["durables"] + [f"{jour} : {_c(soir['marquant'], 200)}"])[-40:]
         self.ecrire_jour(entree)
+        self.commander(entree)
         if not sans_ecrivain:
             self.intime(p, f, entree, log, ecrivain, cartes)
             self.ecrire_jour(entree)
@@ -345,6 +346,29 @@ class Cerveau:
             f["durables"] = (f["durables"] + [f"{jour} : premier contenu de niveau {haut}"])[-40:]
         self.ecrire_fiche(f)
         return entree
+
+    def commander(self, entree):
+        """Un bon de tournage = une commande de script pour le scenariste (docs/agents.md, « Commandes de la Vie ») :
+        data/vie/commandes/<slug>_<date>_<n>.json, tous publics. Une commande deja prise ou livree n'est pas reecrite."""
+        d = self.commun / "commandes"
+        d.mkdir(parents=True, exist_ok=True)
+        for x in d.glob(f"{self.slug}_{entree['date']}_*.json"):  # journee repensee : les commandes pas encore prises sont retirees
+            try:
+                if json.loads(x.read_text(encoding="utf-8")).get("etat") == "a_ecrire":
+                    x.unlink()
+            except (OSError, ValueError):
+                pass
+        c = self.casting()
+        for i, b in enumerate(entree["bons"]):
+            fp = d / f"{self.slug}_{entree['date']}_{i + 1}.json"
+            if fp.exists():
+                continue
+            fp.write_text(json.dumps({"id": fp.stem, "etat": "a_ecrire", "personnage": self.slug, "nom": _c(c.get("nom"), 60), "date_perso": entree["date"],
+                                      **{k: b.get(k) for k in ("quoi", "pour", "niveau", "lieu", "moment", "lumiere", "humeur", "cadrage", "tenue", "legende")},
+                                      "humeur_du_jour": entree["jauges"].get("humeur_mot"), "meteo": entree["monde"].get("meteo"),
+                                      "journee": {"matin": entree["matin"]["pensee"], "journee": entree["journee"]["pensee"], "soir": entree["soir"]["recit"]}},
+                                     ensure_ascii=False, indent=1), encoding="utf-8")
+            fp.chmod(0o666)
 
     def _mur(self, f):
         """Elle ne monte d'un niveau qu'apres « palier » contenus faits a son niveau actuel."""

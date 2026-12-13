@@ -414,6 +414,22 @@ une planche de controle (les images cles cote a cote) s'affiche sous la video : 
 pour juger raccords et textes. Une transition recouvre la fin d'un plan et le debut du suivant (0,2 a 0,35 s) : ne pas
 y placer un geste ni un texte important. Elle est remplacee par une coupe si l'un des deux plans dure moins d'une seconde.
 
+## Commandes de la Vie (13/12/2026)
+Chaque personnage a une vie pensee jour apres jour (page Vie, `docs/cerveau-personnage.md`). Quand elle decide un contenu,
+une commande de script est deposee dans `server/data/vie/commandes/<slug>_<date>_<n>.json` (lecture seule pour l'agent) :
+
+    {"id": "luz_2026-12-14_1", "etat": "a_ecrire", "personnage": "luz", "date_perso": "2026-12-14",
+     "quoi": "video", "pour": "payant", "niveau": 3, "lieu": "...", "moment": "soir", "lumiere": "...", "humeur": "...",
+     "cadrage": "...", "tenue": "", "legende": "", "humeur_du_jour": "...", "meteo": "...",
+     "journee": {"matin": "...", "journee": "...", "soir": "..."}}
+
+- `niveau` : 1 = tous publics, 5 = le plus ose. Le script ne depasse jamais le niveau commande. `pour` : `public` ou `payant`.
+- `journee` : ce qu'elle a pense et vecu ce jour-la, tous publics. Le script en decoule : meme lieu, meme moment, meme humeur.
+- `tenue` et `legende` ne sont remplies qu'au niveau 1 ; au-dela, le scenariste choisit dans la garde-robe du personnage.
+- L'agent ecrit un script en cinq temps comme d'habitude (section suivante), nouvelle video, avec dans le bloc `atelier` :
+  `personnage`, `titre`, `note: "commande <id>"` et `date_perso` egale a celle de la commande.
+- Une commande par video. Les commandes dont `etat` vaut `a_ecrire` sont a prendre, de la plus ancienne a la plus recente.
+
 ## Livrer un script a la Production
 1. **Lire le projet** : `server/data/projets/pNNNN/projet.json` (lecture seule). On y trouve le
    personnage, le pitch, la date du personnage (`date_perso`), le `contexte` et les scenes deja
