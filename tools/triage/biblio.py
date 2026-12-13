@@ -1120,8 +1120,10 @@ class Biblio:
         retenu += ", " if retenu else ""
         libres = 0
         cadres = CADRES_CORPS if b.get("angles") == "corps" else CADRES_FACE if b.get("angles") == "face" else CADRES  # « corps » : dos et postures variees
+        # « poses » : lignes du proprietaire (anglais, cadrage et pose), prises telles quelles a tour de role a la place de la liste ordinaire
+        poses = [x for x in (_s(y, 300).strip(" ,.") for y in b.get("poses") or []) if x][:24]
         for i in range(n):
-            cadre, fond = cadres[(i * 7 + serie) % len(cadres)], FONDS[(i + serie) % len(FONDS)]
+            cadre, fond = (poses[(i + serie) % len(poses)] if poses else cadres[(i * 7 + serie) % len(cadres)]), FONDS[(i + serie) % len(FONDS)]
             cle = fixes.get("Rire") if "laughs" in cadre else fixes.get("Grand sourire") if "big smile" in cadre else fixes.get("Sourire doux") if "soft smile" in cadre else None
             if "bed" in cadre:
                 fond = FONDS[1]
@@ -1206,7 +1208,7 @@ class Biblio:
                 if refaite and t["loras"]:  # les LoRA en plus donnent les formes aux premiers pas, puis sont lachees : le grain de peau revient
                     t["lacher"] = refaite
             taches.append(t)
-        rg = ({"peau": refaite} if refaite else {}) | ({"angles": "corps"} if cadres is CADRES_CORPS else {"angles": "face"} if cadres is CADRES_FACE else {}) | ({"varier": True} if varier and tenue else {}) | {"tenue": tenue, "nsfw": bool(b.get("nsfw")), "loras": [str(x) for x in b.get("loras") or []][:4], "voie": "lora" if pose else "finie" if finie else ""} | fo | ({"finition": fin} if finie else {}) | ({"retouche": ed} if ed else {})
+        rg = ({"peau": refaite} if refaite else {}) | ({"angles": "corps"} if cadres is CADRES_CORPS else {"angles": "face"} if cadres is CADRES_FACE else {}) | ({"varier": True} if varier and tenue else {}) | ({"poses": poses} if poses else {}) | {"tenue": tenue, "nsfw": bool(b.get("nsfw")), "loras": [str(x) for x in b.get("loras") or []][:4], "voie": "lora" if pose else "finie" if finie else ""} | fo | ({"finition": fin} if finie else {}) | ({"retouche": ed} if ed else {})
         bb["serie_reglages"] = rg | {"n": n}  # la page les repropose tels quels pour la serie suivante
         self._ecrire(slug, bb)
         self._lancer(slug, "planches", {"taches": taches, "reglages": rg}, n)
