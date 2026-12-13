@@ -428,6 +428,9 @@ une commande de script est deposee dans `server/data/vie/commandes/<slug>_<date>
 - `tenue` et `legende` ne sont remplies qu'au niveau 1 ; au-dela, le scenariste choisit dans la garde-robe du personnage.
 - L'agent ecrit un script en cinq temps comme d'habitude (section suivante), nouvelle video, avec dans le bloc `atelier` :
   `personnage`, `titre`, `note: "commande <id>"` et `date_perso` egale a celle de la commande.
+- `volet_intime` et `journal_intime` : chemins (depuis la racine du depot) de deux fichiers ecrits par le proprietaire et par
+  l'ecrivain, a lire avant d'ecrire un script de niveau 2 ou plus : comment elle est dans l'intimite, et ce qu'elle a retenu
+  de ses seances precedentes. Vides si le fichier n'existe pas. Lecture seule.
 - Une commande par video. Les commandes dont `etat` vaut `a_ecrire` sont a prendre, de la plus ancienne a la plus recente.
 
 ## Livrer un script a la Production

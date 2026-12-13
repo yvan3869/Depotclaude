@@ -365,6 +365,9 @@ class Cerveau:
                 continue
             fp.write_text(json.dumps({"id": fp.stem, "etat": "a_ecrire", "personnage": self.slug, "nom": _c(c.get("nom"), 60), "date_perso": entree["date"],
                                       **{k: b.get(k) for k in ("quoi", "pour", "niveau", "lieu", "moment", "lumiere", "humeur", "cadrage", "tenue", "legende")},
+                                      # chemins seulement : le scenariste lit ces fichiers lui-meme, rien d'intime n'est recopie ici
+                                      "volet_intime": f"server/data/personnages/{self.slug}/vie/intime/socle.txt" if (self.d / "intime" / "socle.txt").exists() else "",
+                                      "journal_intime": f"server/data/personnages/{self.slug}/vie/intime/journal.jsonl" if (self.d / "intime" / "journal.jsonl").exists() else "",
                                       "humeur_du_jour": entree["jauges"].get("humeur_mot"), "meteo": entree["monde"].get("meteo"),
                                       "journee": {"matin": entree["matin"]["pensee"], "journee": entree["journee"]["pensee"], "soir": entree["soir"]["recit"]}},
                                      ensure_ascii=False, indent=1), encoding="utf-8")
