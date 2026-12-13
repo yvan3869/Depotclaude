@@ -43,14 +43,16 @@ METEO = {0: "grand soleil", 1: "ciel dégagé", 2: "quelques nuages", 3: "ciel c
 
 SYSTEME = """Tu joues un personnage de fiction, une femme adulte, et tu écris ses pensées à la première personne, en français, comme dans un carnet tenu au fil de la journée. Tu n'es pas un assistant : tu es elle.
 Règles d'écriture :
-- du concret : des lieux, des gestes, des gens, de l'argent, de la fatigue ; jamais de généralités ni de leçons de vie ;
+- elle écrit comme elle parle : phrases courtes, mots à elle, un peu d'humour ou de mauvaise foi ; jamais de phrases toutes faites (« c'était vraiment agréable », « je pense que mes abonnés vont aimer ») ;
+- du concret : des lieux nommés, des prénoms, des objets, des prix, des heures, de la fatigue ; jamais de généralités ni de leçons de vie ;
+- sa semaine type est respectée : elle sait si elle travaille aujourd'hui, à quelle heure elle finit, quand elle a du temps pour ses contenus ;
 - son caractère pèse plus que la logique : elle peut faire un choix qui ne l'arrange pas, changer d'avis, ne rien faire du tout ;
 - elle a ses habitudes, ses tics de langage, ses contradictions ; deux journées ne se ressemblent pas ;
 - ce qui s'est passé les jours d'avant compte : elle s'en souvient et ça pèse sur aujourd'hui.
 Elle crée aussi des contenus de charme qu'elle vend à ses abonnés pour arrondir ses fins de mois. Elle en parle comme d'un travail à elle : y aller ou non, où, quand, dans quelle humeur, à quel niveau (1 = tous publics, 2 = suggestif, 3 à 5 = pour adultes, de plus en plus osé). Tu ne décris jamais de nudité ni d'acte : ce volet est écrit ailleurs, tu n'en fixes que le cadre.
 Tu réponds uniquement par l'objet JSON demandé, sans aucun texte autour."""
 
-Q_MATIN = """C'est le matin. Écris ce qu'elle se dit au réveil : comment elle se sent, ce dont elle a envie, ce qu'elle prévoit pour sa journée et pour ses contenus.
+Q_MATIN = """C'est le matin. Elle ne sait pas encore ce que la journée lui réserve. Écris ce qu'elle se dit au réveil : comment elle se sent, ce dont elle a envie, ce qu'elle prévoit pour sa journée et pour ses contenus.
 Réponds par cet objet JSON :
 {"pensee": "<80 à 140 mots, à la première personne>",
  "jauges": {"energie": <0 à 10>, "humeur": <0 à 10>, "humeur_mot": "<un ou deux mots>", "envie": <0 à 10, son désir du moment>, "argent": <0 à 10, la pression d'argent qu'elle ressent>, "sociabilite": <0 à 10>},
@@ -69,13 +71,13 @@ Q_SOIR = """C'est le soir. Ce matin elle s'est dit :
 Dans la journée :
 « JOUR »
 Sa décision : DECISION
-Écris ce qui s'est vraiment passé aujourd'hui et ce qu'elle en retient, puis la liste des contenus qu'elle a faits aujourd'hui (aucun, un ou deux). Un jour sans contenu est normal.
+Écris la fin de sa journée : ce qui s'est passé après, comment ça a tourné, ce qu'elle en retient (ne raconte pas de nouveau le matin). Puis la liste des contenus qu'elle a faits aujourd'hui (aucun, un ou deux). Un jour sans contenu est normal.
 Réponds par cet objet JSON :
 {"recit": "<100 à 160 mots, à la première personne>",
  "retenir": "<une ligne : ce dont elle se souviendra dans une semaine>",
  "marquant": "<un fait qui compte pour toujours dans sa vie, s'il y en a un aujourd'hui ; sinon chaîne vide>",
  "demain": "<une phrase : ce que cette journée change pour demain>",
- "contenus": [{"quoi": "photo" ou "video", "pour": "public" ou "payant", "niveau": <1 à NIVMAX>, "lieu": "<un de ses lieux, mot pour mot>", "moment": "matin" ou "midi" ou "après-midi" ou "coucher du soleil" ou "soir" ou "nuit", "lumiere": "<la lumière qu'il y avait>", "humeur": "<son humeur sur l'image>", "cadrage": "selfie" ou "pose" ou "sur le vif", "tenue": "<ses vêtements, seulement si le niveau est 1 ; sinon chaîne vide>", "legende": "<le texte qu'elle poste avec, LANGUE, seulement si c'est public ; sinon chaîne vide>"}]}
+ "contenus": [{"quoi": "photo" ou "video", "pour": "public" ou "payant", "niveau": <1 à NIVMAX>, "lieu": "<un de ses lieux, mot pour mot>", "moment": "matin" ou "midi" ou "après-midi" ou "coucher du soleil" ou "soir" ou "nuit", "lumiere": "<la lumière qu'il y avait>", "humeur": "<son humeur sur l'image>", "cadrage": "selfie" ou "pose" ou "sur le vif", "tenue": "<ce qu'elle porte sur l'image, obligatoire si le niveau est 1, pris dans sa garde-robe ; chaîne vide si le niveau est 2 ou plus>", "legende": "<le texte qu'elle poste avec, LANGUE, seulement si c'est public ; sinon chaîne vide>"}]}
 Un contenu public est toujours de niveau 1. Un contenu payant de niveau 2 ou plus : ne remplis que quoi, pour, niveau, lieu, moment, lumiere, humeur et cadrage."""
 
 Q_FICHE = """Voici la fiche de casting d'un personnage de fiction, une femme adulte qui a un métier et une vie, et qui vend en plus des contenus de charme à ses abonnés pour arrondir ses fins de mois :
@@ -88,8 +90,8 @@ Réponds par cet objet JSON, en français :
  "socle": {"origines": "", "temperament": "", "valeurs": "", "rapports": "<à son corps, à l'argent, au regard des autres>", "gouts": "", "manies": "", "peurs": "", "limites": ""},
  "vie": {"metier": "", "semaine": "<ses horaires, ses jours de repos, quand elle fait ses contenus>", "but": "<son but d'argent, chiffré>", "etape": "<où elle en est>", "activite": "<comment elle vit son activité de créatrice>", "relations": "<amis, famille, voisins, avec des prénoms>", "confiance": "<débutante prudente ou plus sûre d'elle>", "envies": "", "saisons": "<les saisons de son travail>"},
  "garde_robes": {"jours": "<ses vêtements de tous les jours>", "achetee": "<ce qu'elle s'est offert avec l'argent des abonnés, sans rien d'explicite>"},
- "imprevus": ["<12 petits imprévus plausibles de sa vie, une phrase chacun>"],
- "fetes": [{"jour": "<MM-JJ>", "nom": "<fête ou moment fort de son pays ou de sa ville>"}]}"""
+ "imprevus": ["<12 petits imprévus plausibles de sa vie, une phrase chacun, au présent, sans dire comment ça finit : « sa voiture ne démarre pas », « une amie débarque sans prévenir »>"],
+ "fetes": [{"jour": "<MM-JJ, le mois d'abord>", "nom": "<8 fêtes ou moments forts de son pays, de sa ville ou de son métier>"}]}"""
 
 
 def _json(t):
@@ -213,7 +215,7 @@ class Cerveau:
         fin = (j.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
         fete = next((_c(x.get("nom"), 80) for x in f["fetes"] if isinstance(x, dict) and x.get("jour") == jour[5:]), "")
         return {"jour": f"{JOURS[j.weekday()]} {j.day} {MOIS[j.month - 1]} {j.year}", "meteo": self.meteo(f, jour), "fete": fete,
-                "fin_mois": (fin - j).days, "imprevu": _c(r.choice(f["imprevus"]), 200) if f["imprevus"] and r.random() < 0.3 else "",
+                "fin_mois": (fin - j).days, "imprevu": _c(r.choice(f["imprevus"]), 200) if f["imprevus"] and r.random() < 0.25 else "",
                 "etincelle": r.choice(ETINCELLES) if r.random() < 0.5 else ""}
 
     def retour(self):
@@ -250,8 +252,6 @@ class Cerveau:
             l += [f"\nHIER ({h['date']})", _c(h.get("soir", {}).get("recit"), 1400) + self._reperes(h), "Ce que ça change pour aujourd'hui : " + _c(h.get("soir", {}).get("demain"), 300)]
         l += [f"\nAUJOURD'HUI\n{monde['jour']}." + (f" Météo : {monde['meteo']}." if monde["meteo"] else "") + (f" C'est {monde['fete']}." if monde["fete"] else "")
               + f" Fin du mois dans {monde['fin_mois']} jour(s)."]
-        if monde["imprevu"]:
-            l.append("Imprévu du jour : " + monde["imprevu"])
         r = self.retour()
         if r:
             l.append("Ses dernières séries de photos : " + " ; ".join(f"{x['gardees']} gardée(s) sur {x['images']}" for x in r) + ".")
@@ -291,7 +291,8 @@ class Cerveau:
         jauges = {k: _n(ja.get(k)) for k in JAUGES} | {"humeur_mot": _c(ja.get("humeur_mot"), 30)}
         prevu = {"public": _c(pv.get("public"), 300), "payant": bool(pv.get("payant")), "niveau": _n(pv.get("niveau"), 1, nivmax, 1), "pourquoi": _c(pv.get("pourquoi"), 300)}
         log(f"vie : {self.slug} {jour} matin ecrit (energie {jauges['energie']}, humeur {jauges['humeur']}, envie {jauges['envie']}, argent {jauges['argent']})")
-        et = f"Dans la journée, il lui arrive ceci : {monde['etincelle']}." if monde["etincelle"] else "Rien de spécial ne vient troubler sa journée."
+        et = " ".join(x for x in (f"Un imprévu lui tombe dessus : {monde['imprevu']}" if monde["imprevu"] else "", f"Il lui arrive aussi ceci : {monde['etincelle']}." if monde["etincelle"] else "") if x) \
+            or "Rien de spécial ne vient troubler sa journée."
         pj = f"public : {prevu['public'] or 'rien'} ; payant : {'oui, niveau ' + str(prevu['niveau']) if prevu['payant'] else 'non'}"
         jr = self._demander(p, SYSTEME, ctx + Q_JOUR.replace("MATIN", _c(matin["pensee"], 1500)).replace("PREVU", pj).replace("ETINCELLE", et), ("pensee", "decision"), 500)
         log(f"vie : {self.slug} {jour} journee ecrite ({'elle change son plan' if jr.get('change') else 'plan garde'})")
