@@ -59,7 +59,7 @@ function vueJournal() {
       <div class="deux"><label>Premier jour<input type="date" id="debut" value="${dem.toISOString().slice(0, 10)}"></label>
       <label>Nombre de journées<input type="number" id="jours" min="1" max="14" value="1"></label></div>
       <div class="row"><button class="p" data-a="penser"${E.en_cours || E.occupe ? ' disabled' : ''}>${ic('lancer')}Faire vivre ces journées</button>
-        <span class="mut">Un pod de texte, supprimé à la fin : environ 0,10 $ pour une journée, 0,30 $ pour une semaine.</span></div>`}
+        <span class="mut">${E.plume.claude ? 'Sa pensée est écrite par Claude, avec ton abonnement : aucune dépense. Un pod de texte n\'est loué que pour l\'écrivain, quand un contenu de niveau 2 ou plus est décidé.' : 'Un pod de texte, supprimé à la fin : environ 0,10 $ pour une journée, 0,30 $ pour une semaine.'}</span></div>`}
       ${E.suivi.length ? `<details class="pli"><summary>Dernier lancement</summary><pre>${esc(E.suivi.map(l => l.replace(/^\S+ (vie|plume) : /, '')).join('\n'))}</pre></details>` : ''}
       <p class="mut">Niveau le plus osé déjà fait : ${f.niveau_atteint} sur ${E.niveau_max}. Écrivain : ${E.ecrivain.modele && E.ecrivain.consigne ? 'prêt' : 'emplacement vide (les contenus de niveau 2 et plus attendent)'}.</p></div>
     ${js.map((j, i) => `<details class="jour"${i === 0 ? ' open' : ''}><summary><b>${esc(j.monde.jour)}</b><span class="mut">${esc(j.monde.meteo || '')}</span>

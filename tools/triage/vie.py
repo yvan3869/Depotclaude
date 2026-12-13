@@ -65,7 +65,8 @@ class Vie:
         e, cartes = self._lire("ecrivain.json", {}), self._lire("cartes.json", [])
         out = {"personnages": ps, "slug": slug, "en_cours": self.en_cours(), "occupe": self.studio.running(),
                "champs": {"socle": cerveau.SOCLE, "vie": cerveau.VIE}, "categories": CATEGORIES, "niveau_max": cerveau.NIVEAU_MAX,
-               "plume": {"modele": self._lire("plume.json", {}).get("modele") or plume.MODELE},
+               "plume": {"modele": self._lire("plume.json", {}).get("modele") or plume.MODELE,
+                         "claude": bool(self._lire("plume.json", {}).get("claude", "opus")) and plume.PlumeClaude(self.data).vivant()},
                "ecrivain": {"modele": bool(_c(e.get("modele"), 200)), "consigne": len(str(e.get("consigne") or ""))},
                "cartes": {str(n): sum(1 for c in cartes if isinstance(c, dict) and c.get("niveau") == n) for n in range(1, cerveau.NIVEAU_MAX + 1)}}
         try:

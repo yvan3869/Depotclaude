@@ -23,6 +23,7 @@ from pathlib import Path
 
 MODELE = os.environ.get("WRITER_MODEL", "sonnet")
 DELAI_S = int(os.environ.get("WRITER_TIMEOUT_S", "240"))
+MODELES = ("sonnet", "opus", "haiku")  # une demande peut choisir le sien ("modele"), dans cette liste
 
 
 def battre(d):
@@ -36,7 +37,7 @@ def battre(d):
 
 def rediger(claude, travail, req):
     # --strict-mcp-config : sans lui, les connecteurs du compte sont charges a chaque demande (des centaines de milliers de jetons)
-    cmd = [claude, "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", MODELE, "--system-prompt", req["systeme"]]
+    cmd = [claude, "-p", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--model", req.get("modele") if req.get("modele") in MODELES else MODELE, "--system-prompt", req["systeme"]]
     if not req.get("images"):
         r = subprocess.run(cmd, input=req["demande"], capture_output=True, text=True, timeout=DELAI_S, cwd=travail)
         if r.returncode or not r.stdout.strip():

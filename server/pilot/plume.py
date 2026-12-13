@@ -171,6 +171,8 @@ class Plume:
 
     def ecrire(self, lot, delai_min=40):
         """Fait ecrire un lot de travaux ; rend {id: texte}. Aucun texte ne reste sur le volume."""
+        if not self.pod_id:  # le pod n'est cree qu'au premier texte demande
+            self.ouvrir()
         from . import sonimage as si
         from .http import _ctx
         D, t0 = DOSSIER, time.time()
@@ -247,3 +249,43 @@ class Plume:
 
     def cout(self):
         return round((time.time() - self.t0) / 3600 * self.cost, 2) if self.pod_id else 0.0
+
+
+class PlumeClaude:
+    """Plume publique tenue par Claude, par le redacteur du serveur (service girls-ai-writer, abonnement du compte) :
+    ni pod ni depense. Elle n'ecrit que la pensee tous publics ; l'ecrivain ne passe jamais par elle."""
+
+    def __init__(self, data, log=print, modele="opus"):
+        self.d, self.log, self.modele = Path(data) / "ecriture", log, modele
+
+    def vivant(self):
+        try:
+            return time.time() - (self.d / "redacteur.vivant").stat().st_mtime < 45
+        except OSError:
+            return False
+
+    def ecrire(self, lot, delai_min=6):
+        out = {}
+        for t in lot:
+            rid = f"vie-{secrets.token_hex(6)}"
+            req, res, err, tmp = (self.d / f"{rid}.{x}" for x in ("req.json", "res.txt", "err.txt", "req.tmp"))
+            tmp.write_text(json.dumps({"systeme": "\n\n".join(m["content"] for m in t["messages"] if m["role"] == "system"),
+                                       "demande": "\n\n".join(m["content"] for m in t["messages"] if m["role"] != "system"),
+                                       "modele": self.modele, "kind": "vie"}, ensure_ascii=False), encoding="utf-8")
+            tmp.chmod(0o666)
+            tmp.replace(req)
+            fin = time.time() + delai_min * 60
+            try:
+                while not res.exists() and not err.exists():
+                    if time.time() > fin:
+                        raise RuntimeError("le redacteur n'a pas repondu a temps")
+                    time.sleep(1)
+                if res.exists():
+                    out[t["id"]] = res.read_text(encoding="utf-8")
+                else:
+                    self.log(f"plume : le redacteur a rendu une erreur ({err.read_text(encoding='utf-8')[:120]})")
+                    out[t["id"]] = ""
+            finally:
+                for x in (req, res, err):
+                    x.unlink(missing_ok=True)
+        return out

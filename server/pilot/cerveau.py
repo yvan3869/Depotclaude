@@ -190,7 +190,16 @@ class Cerveau:
             p = json.loads((self.commun / "plume.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             p = {}
-        return {"modele": p.get("modele") or pl.MODELE, "quant": p.get("quant") or ""}
+        return {"modele": p.get("modele") or pl.MODELE, "quant": p.get("quant") or "", "claude": p.get("claude", "opus")}
+
+    def publique(self, p):
+        """La plume de sa pensee tous publics : Claude par le redacteur du serveur s'il repond, sinon le modele ouvert du pod.
+        plume.json : {"claude": "opus" | "sonnet" | "haiku" | ""} ; vide pour s'en passer."""
+        if getattr(self, "_pub", None) is None:
+            m = self.plume()
+            pc = pl.PlumeClaude(self.data, modele=m["claude"]) if m["claude"] else None
+            self._pub = pc if pc and pc.vivant() else p
+        return self._pub
 
     # --- le monde du jour -----------------------------------------------------------------------------------
     def meteo(self, f, jour):
@@ -269,7 +278,7 @@ class Cerveau:
     # --- une journee ----------------------------------------------------------------------------------------
     def _demander(self, p, sysm, question, cles, maxi=700):
         """Une question a la plume publique ; l'objet JSON rendu doit porter les cles demandees."""
-        m = self.plume()
+        m, p = self.plume(), self.publique(p)
         for temp in (0.85, 0.5, 0.3):
             r = p.ecrire([{"id": "q", "modele": m["modele"], "quant": m["quant"], "max": maxi, "temp": temp,
                            "messages": [{"role": "system", "content": sysm}, {"role": "user", "content": question}]}]).get("q")
@@ -424,7 +433,7 @@ def commande(a, cfg, log=print):
     debut = Date.fromisoformat(a.debut) if a.debut else Date.today()
     p = pl.Plume(cfg, a.data, log)
     try:
-        p.ouvrir()
+        log("vie : pensee ecrite par " + ("Claude (abonnement, sans pod)" if isinstance(c.publique(p), pl.PlumeClaude) else "le modele ouvert du pod"))
         if a.generer:
             c.generer(p, log)
         for n in range(max(0, min(31, a.jours))):
