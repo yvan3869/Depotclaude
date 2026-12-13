@@ -60,20 +60,22 @@ CADRES = (
 )
 # Cadrages « corps » : dos, trois quarts dos et postures variees, presque tous en pied. La liste ordinaire ne montre le dos que
 # deux fois sur vingt-quatre : une LoRA entrainee dessus connait mal le corps vu de derriere.
+# 13/12/2026, choix du proprietaire sur les series 109 et 110 de Luz : 15 gardees sur 24, presque toutes de dos ou de trois quarts dos ;
+# « allongee sur le ventre, de profil » et « a genoux de face » jamais gardees (0 sur 2 chacune) : remplacees par deux vues de dos.
 CADRES_CORPS = (
     "full-body shot from head to feet, her feet in the frame, eye-level, back view, she stands with her back to the camera, looking ahead",
     "full-body shot from head to feet, her feet in the frame, eye-level, three-quarter back view, she stands, one hand on her hip, looking over her shoulder at the camera",
     "three-quarter shot from head to knees, eye-level, back view, she stands, both hands in her hair",
     "full-body shot from head to feet, her feet in the frame, eye-level, back view, she walks away from the camera",
     "full-body shot from head to feet, her feet in the frame, eye-level, seen from behind, she kneels on a bed, looking over her shoulder at the camera",
-    "full-body shot from head to feet, her feet in the frame, eye-level, side view, she lies on her stomach on a bed, propped on her elbows, feet up",
+    "full-body shot from head to feet, her feet in the frame, eye-level, back view, she kneels on the floor, sitting on her heels, looking over her shoulder at the camera",
     "full-body shot from head to feet, her feet in the frame, eye-level, three-quarter view, she crouches, hands on her knees, looking at the camera",
     "three-quarter shot from head to knees, eye-level, three-quarter back view, she stands, looking over her shoulder at the camera",
     "full-body shot from head to feet, her feet in the frame, eye-level, back view, she stands on tiptoe, arms stretched above her head",
     "full-body shot from head to feet, her feet in the frame, eye-level, profile view, she bends forward, hands on her knees",
     "full-body shot from head to feet, her feet in the frame, eye-level, three-quarter back view, she sits on the floor, legs to the side, leaning on one hand",
     "full-body shot from head to feet, her feet in the frame, eye-level, back view, she leans with both hands against a wall, looking over her shoulder",
-    "full-body shot from head to feet, her feet in the frame, eye-level, front view, she kneels upright, hands on her thighs, looking at the camera",
+    "full-body shot from head to feet, her feet in the frame, eye-level, three-quarter back view, she leans forward on a table, looking over her shoulder at the camera",
     "full-body shot from head to feet, her feet in the frame, high angle, she lies on her side on a bed, her back to the camera, looking over her shoulder",
     "full-body shot from head to feet, her feet in the frame, eye-level, profile view, she stretches, arms above her head",
     "full-body shot from head to feet, her feet in the frame, slightly low angle, three-quarter back view, she stands, arms relaxed along her body",
