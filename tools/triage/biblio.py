@@ -1139,7 +1139,8 @@ class Biblio:
                 habit = _varier(habit, random.Random(7919 * serie + i))
             if habille and _couverte(habit):
                 habit += ", " + _couverte(habit)
-            desc = f"{cadre}, {fond}, {habit}" + (", nsfw" if b.get("nsfw") else "")
+            # avec les poses du proprietaire, pas de fond tire au sort : il contredirait le lieu que dit la ligne (essai du 13/12/2026)
+            desc = (f"{cadre}, {habit}" if poses else f"{cadre}, {fond}, {habit}") + (", nsfw" if b.get("nsfw") else "")
             nom = f"c_{serie}_{i + 1:02d}"
             bb["planches"][nom + ".png"] = {"garde": False, "legende": f"{pre}{desc}"}
             t = {"sortie": nom, "seed": 5000 + 101 * serie + i, "taille": [720, 1280]}
