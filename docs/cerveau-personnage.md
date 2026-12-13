@@ -140,3 +140,31 @@ quelle à l'écrivain, qui écrit la suite intime de la même pensée, dans le m
 ton. Le sens est unique : l'écrivain lit la partie publique, l'assistant ne lit
 jamais la partie intime et ne reçoit en retour que des repères neutres (niveau,
 numéros de cartes, lieu, durée, « fait » ou « pas fait »).
+
+## Ce qui est construit (13/12/2026)
+
+- `server/pilot/plume.py` : le pod du modèle de texte, hors ComfyUI (`girls-ai-plume-…`, dossier
+  `/workspace/girls-ai-plume` du volume, venv enfant, cartes de 32 Go). Le script du pod garde le modèle chargé et
+  ne journalise que des comptes, jamais un texte écrit.
+- `server/pilot/cerveau.py` : la pensée en trois moments (matin, journée, soir), les jauges, le monde du jour (météo
+  réelle par open-meteo.com, fêtes, fin de mois, imprévu et étincelle tirés au sort), la mémoire (hier en entier, la
+  semaine en une ligne par jour, les faits durables), les bons de tournage, la montée de niveau par paliers, la fiche
+  de vie générée, et l'appel de l'écrivain.
+- `python -m pilot vie <slug> [--generer] [--jours N] [--debut AAAA-MM-JJ]` : un pod pour tout, supprimé à la fin.
+- Espace « Vie » (`/vie`, `tools/triage/vie.py`, `vie.html`) : Journal, Fiche de vie, Cartes, Écrivain.
+- Plume publique : `mistralai/Mistral-Nemo-Instruct-2407` (Apache 2.0) ; remplaçable par `data/vie/plume.json`.
+
+Fichiers : `data/personnages/<slug>/vie/fiche.json`, `journal.jsonl`, `intime/socle.txt`, `intime/journal.jsonl`,
+`intime/scenes/` ; `data/vie/ecrivain.json` (modèle, consigne), `data/vie/cartes.json`.
+
+Règle tenue par le code : la route `/api/v/etat` ne rend que le public et des comptes ; `/api/v/prive` rend la
+consigne, le texte des cartes, le volet et le journal intimes et les scènes : l'assistant ne l'appelle pas et
+n'ouvre pas le dossier `intime/` ni `data/vie/ecrivain.json` ni `data/vie/cartes.json`.
+
+Un contenu de niveau 1 est entièrement décidé par la plume publique (tenue, légende). À partir du niveau 2, la plume
+publique ne fixe que le cadre (lieu, moment, lumière, humeur, cadrage, niveau) ; l'écrivain choisit les cartes, écrit
+la scène et le journal intime, et ne rend au journal public que : fait ou non, numéros de cartes, durée.
+
+Reste à faire : brancher un bon de tournage sur le tournage lui-même (série de planches ou script de vidéo), le juge
+d'images réglé sur les choix « garde », le retour des ventes et des publications dans sa mémoire, le lancement
+quotidien automatique.
