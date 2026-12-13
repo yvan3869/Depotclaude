@@ -1030,3 +1030,12 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Cerveau : rythme minimum (au moins un contenu après deux jours sans), séries sans image gardée ignorées, imprévu à 0,15 et étincelle à 0,3 ; `vie/notes.txt` (décisions du propriétaire) respecté par le générateur de fiche. Fiche de vie de Luz générée à partir de sa case Identité et de ses sept points validés.
 - Écrivain : modèle `anthracite-org/magnum-v4-12b` saisi à la demande du propriétaire. Premier essai en échec : volume plein (environ 280 Go sur 300), téléchargement arrêté sur « Disk quota ». Mon modèle Mistral Nemo d'essai (23 Go) supprimé du volume ; le message technique d'une erreur du pod remonte maintenant au journal. Essai sage sur `girls_ai_essai` (consigne et cartes tous publics, fichiers `data/vie/girls-ai-essai/`) : scène et journal écrits, repères rendus, carte de niveau supérieur non proposée. Rien de prouvé sur Luz.
 - Dépense du jour : 1,51 $.
+
+## 13/12/2026 (fin de nuit)
+
+- Commandes de la Vie : chaque bon de tournage devient une commande de script (`data/vie/commandes`) pour le scenariste ; reponse par la note `commande <id>`, question par `<id>.question.txt`. Non prouve : aucune commande encore traitee par le bot.
+- Cartes proposees par l'ecrivain (0,04 $ sur mon personnage, 0,05 $ lance par le proprietaire pour Luz) ; quatre journees de Luz pensees (0,07 $), quatre commandes deposees.
+- Planches de Luz, series 118 a 122 (tenues tendance, tout public, visage 1,3). Tri du proprietaire sur 114 a 122 : 71 gardees sur 108 (9, 8, 10, 7, 9, 8, 9, 3, 8). Total garde : 322. Rien de verifie par moi sur les images.
+- Vie, onglet References : depot de videos modeles sous un nom neutre, notes privees, lecteur et vignettes (ffmpeg). Trois videos deposees ; mesures seules (duree, plans, mouvement, lumiere, son), sans ouverture.
+- Devis de la LoRA complete de Luz sur 322 images : 10 passages 105 min et 1,68 $ ; 30 passages 296 min et 4,71 $. Lancement : le proprietaire.
+- Depense du jour au dernier releve : 2,13 $ sur 20.
