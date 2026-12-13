@@ -415,6 +415,12 @@ class Cerveau:
                                       *(_c(fi.get(k), 1500) for k in ("identite",) if fi.get(k)),  # les autres cases du casting peuvent porter de l'intime : la plume publique ne les lit pas
                                       _c((c.get("ecriture") or {}).get("ton"), 300),
                                       "Ses lieux : " + " ; ".join(_c(str(x).split("|")[0], 60) for x in c.get("lieux") or [])] if x)
+        try:  # vie/notes.txt : ce que le proprietaire a deja decide pour elle, a respecter a la lettre
+            notes = _c((self.d / "notes.txt").read_text(encoding="utf-8"), 3000)
+        except OSError:
+            notes = ""
+        if notes:
+            cast += "\n\nDÉJÀ DÉCIDÉ POUR ELLE (à respecter à la lettre, ne rien contredire)\n" + notes
         j = self._demander(p, "Tu es scénariste. Tu réponds uniquement par l'objet JSON demandé, sans aucun texte autour.", Q_FICHE.replace("CASTING", cast), ("socle", "vie"), 1800)
         f = self.fiche()
         for k in ("ville", "pays"):
