@@ -80,6 +80,24 @@ CADRES_CORPS = (
     "full-body shot from head to feet, her feet in the frame, eye-level, profile view, she stretches, arms above her head",
     "full-body shot from head to feet, her feet in the frame, slightly low angle, three-quarter back view, she stands, arms relaxed along her body",
 )
+# Cadrages « face » : de face ou de trois quarts face, en pied (les pieds et les chaussures se voient), postures variees.
+# 13/12/2026, demande du proprietaire : tenues sexy habillees de Luz, de face, et talons trop souvent hors du cadre.
+P = "full-body shot from head to feet, wide framing with space around her, her feet and her shoes fully visible in the frame, "
+CADRES_FACE = (
+    P + "eye-level, front view, she stands facing the camera, arms relaxed along her body",
+    P + "eye-level, front view, she stands, one hand on her hip, weight on one leg, looking at the camera",
+    P + "eye-level, three-quarter view, she stands, one hand in her hair, looking at the camera",
+    P + "slightly low angle, front view, she stands, legs apart, both hands on her hips",
+    P + "eye-level, front view, she walks toward the camera, looking at the camera",
+    P + "eye-level, front view, she leans back against a wall, one knee bent, foot against the wall, looking at the camera",
+    P + "eye-level, front view, she sits on a chair, legs crossed, looking at the camera",
+    P + "eye-level, three-quarter view, she sits on a high stool, one foot on the floor, looking at the camera",
+    P + "eye-level, front view, she sits on the edge of a bed, leaning back on her hands, legs stretched toward the camera",
+    P + "eye-level, front view, she crouches, knees together, hands on her knees, looking at the camera",
+    P + "eye-level, three-quarter view, she leans with one hand on a table, the other hand on her hip, looking at the camera",
+    P + "slightly high angle, front view, she sits on the floor, legs to the side, leaning on one hand, looking up at the camera",
+)
+del P
 FONDS = (
     "in a bright living room with a beige sofa, soft natural daylight",
     "in a bedroom with white sheets, morning light from a window",
@@ -1101,7 +1119,7 @@ class Biblio:
         retenu = ", ".join(x for x in (traits_corps(int(nf), fiche) if nf.isdigit() else "", traits_corps(int(nd), fiche, True) if nd.isdigit() else "") if x)
         retenu += ", " if retenu else ""
         libres = 0
-        cadres = CADRES_CORPS if b.get("angles") == "corps" else CADRES  # « corps » : dos et postures variees
+        cadres = CADRES_CORPS if b.get("angles") == "corps" else CADRES_FACE if b.get("angles") == "face" else CADRES  # « corps » : dos et postures variees
         for i in range(n):
             cadre, fond = cadres[(i * 7 + serie) % len(cadres)], FONDS[(i + serie) % len(FONDS)]
             cle = fixes.get("Rire") if "laughs" in cadre else fixes.get("Grand sourire") if "big smile" in cadre else fixes.get("Sourire doux") if "soft smile" in cadre else None
@@ -1188,7 +1206,7 @@ class Biblio:
                 if refaite and t["loras"]:  # les LoRA en plus donnent les formes aux premiers pas, puis sont lachees : le grain de peau revient
                     t["lacher"] = refaite
             taches.append(t)
-        rg = ({"peau": refaite} if refaite else {}) | ({"angles": "corps"} if cadres is CADRES_CORPS else {}) | ({"varier": True} if varier and tenue else {}) | {"tenue": tenue, "nsfw": bool(b.get("nsfw")), "loras": [str(x) for x in b.get("loras") or []][:4], "voie": "lora" if pose else "finie" if finie else ""} | fo | ({"finition": fin} if finie else {}) | ({"retouche": ed} if ed else {})
+        rg = ({"peau": refaite} if refaite else {}) | ({"angles": "corps"} if cadres is CADRES_CORPS else {"angles": "face"} if cadres is CADRES_FACE else {}) | ({"varier": True} if varier and tenue else {}) | {"tenue": tenue, "nsfw": bool(b.get("nsfw")), "loras": [str(x) for x in b.get("loras") or []][:4], "voie": "lora" if pose else "finie" if finie else ""} | fo | ({"finition": fin} if finie else {}) | ({"retouche": ed} if ed else {})
         bb["serie_reglages"] = rg | {"n": n}  # la page les repropose tels quels pour la serie suivante
         self._ecrire(slug, bb)
         self._lancer(slug, "planches", {"taches": taches, "reglages": rg}, n)
