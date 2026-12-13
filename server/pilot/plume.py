@@ -109,7 +109,7 @@ while True:
             print("FAIT", j["id"], n, "mots-pieces", round(time.time() - t0), "s", flush=True)
         except Exception as e:
             traceback.print_exc()
-            print("RATE", j["id"], type(e).__name__, flush=True)
+            print("RATE", j["id"], type(e).__name__, re.sub(r"\\s+", " ", str(e))[:240], flush=True)  # message technique : jamais de texte ecrit
     (racine / "out.json").write_text(json.dumps(res))
     (racine / "fin").write_text("pret")
     print("LOT ecrit", len(res), "/", len(lot), flush=True)
