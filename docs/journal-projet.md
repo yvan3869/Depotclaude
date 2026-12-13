@@ -998,3 +998,11 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Etiquette verte « LoRA » sur les vignettes des planches dessinees avec des LoRA en plus ; la loupe redonne les LoRA des series en deux etapes.
 - Retour du proprietaire : le resultat est bon sur Luz. Reglage de ses dernieres series : LoRA du visage a 1,3, une LoRA en plus, « LoRA en plus retirees a la fin du dessin » sur Beaucoup (4 pas sur 9). Juge par lui, sur ses images ; je ne les ai pas regardees.
 - Aucune depense de ma part.
+
+### 13/12/2026 : serie 107 de Luz relue par le controleur
+
+- A la demande du proprietaire : serie 107 (12 planches, lingerie, tout public, « Varier la tenue », force 1,3, sans LoRA en plus), lancee par l'API comme depuis la page.
+- Relue par le controleur d'images (questions oui/non, je ne recois que des comptes ; detail dans `controle_serie_107_b.json` a cote des planches). Premiere question (« haut porte et couvrant ») mal posee : 0 sur 12, fausse alerte. Questions separees avec deux temoins (un oui certain, un non certain, tous deux justes) : soutien-gorge porte 12/12, seins nus 0/12, culotte 12/12, couleur tiree respectee 12/12, beige 0/12, sexy 12/12, « vieillot » 0/12. « Tetons visibles » : oui hesitant sur 11 (0,38 a 0,82), a verifier par le proprietaire (tissu fin ?).
+- Lecon : une question par fait, jamais deux faits dans une phrase, et toujours deux temoins.
+- Depense : la serie de 12 sur le pod de veille, plus deux passages du controleur (0,06 $ chacun).
+- Accord du meme jour : construire librement les outils d'automatisation (juge d'images, bibliotheque de phrases tirees de ses textes, boucles), sans contenu explicite ecrit ou regarde par moi.
