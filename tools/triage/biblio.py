@@ -1205,6 +1205,12 @@ class Biblio:
                     # apres toute la description du corps : sinon le corps decrit comme nu l'emporte et le haut disparait
                     debut = (", ".join(x for x in (cs["identite"], habit, _couvert(cs["corps"]), cs["allure"], cs["visage"], _couvert(retenu)) if x)
                              if seul_visage else _couvert(debut)) + ", "
+                if poses:
+                    # pose du proprietaire : dite en tete du texte, que Z-Image suit d'abord (apres toute la fiche, elle restait de face, serie du
+                    # 13/12/2026) ; pour une vue de dos, ce qui decrit le visage est retire, sinon elle se retourne (comme pour son corps de dos)
+                    if re.search(r"from behind|rear view|back view|back to the camera|facing away|seen from the back", cadre, re.I):
+                        debut = sans_visage(debut.rstrip(", ")) + ", "
+                    debut = f"vertical {cadre}. {debut}"
                 t |= fo | {"lora": True, "loras": [_lora_force(x) for x in b.get("loras") or []][:4], "prompt": f"{debut}vertical {desc}{fin_}"}
                 if refaite and t["loras"]:  # les LoRA en plus donnent les formes aux premiers pas, puis sont lachees : le grain de peau revient
                     t["lacher"] = refaite
