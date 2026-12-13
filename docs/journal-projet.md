@@ -1006,3 +1006,14 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Lecon : une question par fait, jamais deux faits dans une phrase, et toujours deux temoins.
 - Depense : la serie de 12 sur le pod de veille, plus deux passages du controleur (0,06 $ chacun).
 - Accord du meme jour : construire librement les outils d'automatisation (juge d'images, bibliotheque de phrases tirees de ses textes, boucles), sans contenu explicite ecrit ou regarde par moi.
+
+### 13/12/2026 (suite) : séries habillées de Luz, cerveau des personnages
+
+- Séries 108 à 110 de Luz (mini-robe, crop top et mini-short, bikini ; tout public, « Varier la tenue ») : 18 planches
+  gardées sur 36 par le propriétaire, 17 de dos ou de trois quarts dos. Deux cadrages « corps » jamais gardés remplacés.
+- Nouveau choix d'angles « Face : en pied, chaussures visibles » (demande : de face, talons dans le cadre). Séries 111
+  à 113 de Luz lancées avec ce choix (mini-robe, crop top et mini-jupe, body et mini-jupe en cuir ; talons hauts).
+- Cerveau des personnages (docs/cerveau-personnage.md) : pod de texte `girls-ai-plume`, pensée en trois moments, bons
+  de tournage, espace « Vie ». Premier essai sur `girls_ai_essai` : fiche de vie et trois journées, 0,30 $ (dont le
+  premier téléchargement du modèle, 25 Go sur le volume). Écriture jugée plate avec Mistral Nemo ; écrivain non essayé.
+- Dépense GPU du jour : 0,98 $ sur 20 $.
