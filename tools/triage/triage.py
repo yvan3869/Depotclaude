@@ -448,6 +448,11 @@ def make_handler(t: Triage, token: str):
             if not self.authed(parse_qs(u.query)):
                 return self.send(403, b"forbidden", "text/plain")
             n = int(self.headers.get("Content-Length", 0) or 0)
+            if u.path == "/api/v/depot":  # video de reference : le corps est le fichier, ecrit sur le disque au fil de l'eau
+                try:
+                    return self.js({"ok": True, **vie.depot(parse_qs(u.query), self.rfile, n)})
+                except (ValueError, OSError) as e:
+                    return self.js({"ok": False, "error": str(e)}, 400)
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
                 if u.path.startswith("/api/a/"):

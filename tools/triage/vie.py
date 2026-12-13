@@ -13,6 +13,7 @@ import sys
 import time
 from datetime import date as Date
 
+REF_EXT, REF_MAX = ("mp4", "mov", "webm", "mkv", "m4v"), 600 * 2**20
 CATEGORIES = ("pose", "acte", "tenue", "situation", "lieu", "autre")
 
 
@@ -64,7 +65,7 @@ class Vie:
         slug = slug if any(p["slug"] == slug for p in ps) else (ps[0]["slug"] if ps else "")
         e, cartes = self._lire("ecrivain.json", {}), self._lire("cartes.json", [])
         out = {"personnages": ps, "slug": slug, "en_cours": self.en_cours(), "occupe": self.studio.running(),
-               "champs": {"socle": cerveau.SOCLE, "vie": cerveau.VIE}, "categories": CATEGORIES, "niveau_max": cerveau.NIVEAU_MAX,
+               "champs": {"socle": cerveau.SOCLE, "vie": cerveau.VIE}, "categories": CATEGORIES, "niveau_max": cerveau.NIVEAU_MAX, "references": self.refs(),
                "plume": {"modele": self._lire("plume.json", {}).get("modele") or plume.MODELE,
                          "claude": bool(self._lire("plume.json", {}).get("claude", "opus")) and plume.PlumeClaude(self.data).vivant()},
                "ecrivain": {"modele": bool(_c(e.get("modele"), 200)), "consigne": len(str(e.get("consigne") or ""))},
@@ -111,12 +112,55 @@ class Vie:
                 pass
         return out
 
+    # --- videos de reference : deposees par le proprietaire, jamais ouvertes par l'assistant (mesures seulement, plus tard) ---
+    def refs(self):
+        d = self.commun / "references"
+        return [{"nom": p.name, "mo": round(p.stat().st_size / 2**20, 1)} for p in sorted(d.glob("ref_*.*")) if p.suffix[1:] in REF_EXT] if d.is_dir() else []
+
+    def depot(self, q, flux, n):
+        """Depot d'une video de reference : le corps de la requete est le fichier. Elle recoit un nom neutre (ref_NNN)."""
+        ext = str((q.get("ext") or [""])[0]).lower().lstrip(".")
+        if ext not in REF_EXT:
+            raise ValueError("vidéo attendue : " + ", ".join(REF_EXT))
+        if not 0 < n <= REF_MAX:
+            raise ValueError(f"fichier vide ou trop gros ({REF_MAX // 2**20} Mo au plus)")
+        d = self.commun / "references"
+        d.mkdir(parents=True, exist_ok=True)
+        k = max([int(m.group(1)) for p in d.glob("ref_*.*") if (m := re.match(r"ref_(\d+)\.", p.name))] or [0]) + 1
+        f, tmp = d / f"ref_{k:03d}.{ext}", d / f"ref_{k:03d}.tmp"
+        try:
+            with open(tmp, "wb") as o:
+                reste = n
+                while reste:
+                    bloc = flux.read(min(reste, 1 << 20))
+                    if not bloc:
+                        raise ValueError("envoi interrompu")
+                    o.write(bloc)
+                    reste -= len(bloc)
+            tmp.replace(f)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return {"ref": f.name}
+
+    def ref_note(self, b):
+        nom = str(b.get("nom") or "")
+        if nom not in [r["nom"] for r in self.refs()]:
+            raise ValueError("vidéo inconnue")
+        notes = self._lire("references/notes.json", {})
+        if b.get("retirer"):
+            (self.commun / "references" / nom).unlink(missing_ok=True)
+            notes.pop(nom, None)
+        else:
+            notes[nom] = str(b.get("note") or "")[:2000]
+        self._ecrire("references/notes.json", notes)
+        return {}
+
     # --- lecture privee : pour la page du proprietaire seulement --------------------------------------------
     def prive(self, slug):
         e = self._lire("ecrivain.json", {})
         out = {"ecrivain": {"modele": _c(e.get("modele"), 200), "quant": _c(e.get("quant"), 4), "consigne": str(e.get("consigne") or ""),
                             "max": e.get("max") or 1200, "temp": e.get("temp") or 0.9},
-               "cartes": [c for c in self._lire("cartes.json", []) if isinstance(c, dict)]}
+               "cartes": [c for c in self._lire("cartes.json", []) if isinstance(c, dict)], "ref_notes": self._lire("references/notes.json", {})}
         if slug:
             d = self._cv(slug).d / "intime"
             try:
@@ -227,5 +271,5 @@ class Vie:
 
     def post(self, path, b):
         f = {"/api/v/fiche": self.fiche, "/api/v/ecrivain": self.ecrivain, "/api/v/cartes": self.cartes, "/api/v/intime": self.intime,
-             "/api/v/jour": self.jour, "/api/v/lancer": self.lancer}.get(path)
+             "/api/v/jour": self.jour, "/api/v/ref": self.ref_note, "/api/v/lancer": self.lancer}.get(path)
         return f(b) if f else None

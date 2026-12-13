@@ -23,7 +23,7 @@
 <script>
 let E = null, P = null, slug = '';
 try { slug = localStorage.getItem('vie:slug') || ''; } catch (e) {}
-const vue = $('#vue'), ONG = [['journal', 'Journal'], ['fiche', 'Fiche de vie'], ['cartes', 'Cartes'], ['ecrivain', 'Écrivain']];
+const vue = $('#vue'), ONG = [['journal', 'Journal'], ['fiche', 'Fiche de vie'], ['cartes', 'Cartes'], ['ecrivain', 'Écrivain'], ['references', 'Références']];
 const onglet = () => (location.hash.slice(2) || 'journal');
 const JG = [['energie', 'Énergie'], ['humeur', 'Humeur'], ['envie', 'Envie'], ['argent', "Pression d'argent"], ['sociabilite', 'Envie de monde']];
 const ta = (k, lab, v, a = '', rows = 2) => `<label>${esc(lab)}<textarea data-k="${k}" rows="${rows}">${esc(v || '')}</textarea>${aide(a)}</label>`;
@@ -31,7 +31,7 @@ const ta = (k, lab, v, a = '', rows = 2) => `<label>${esc(lab)}<textarea data-k=
 async function charge() {
   E = await api('/api/v/etat?slug=' + encodeURIComponent(slug)); slug = E.slug;
   try { localStorage.setItem('vie:slug', slug); } catch (e) {}
-  if (['cartes', 'ecrivain'].includes(onglet())) P = await api('/api/v/prive?slug=' + encodeURIComponent(slug));
+  if (['cartes', 'ecrivain', 'references'].includes(onglet())) P = await api('/api/v/prive?slug=' + encodeURIComponent(slug));
   rendre();
   clearTimeout(charge.t); if (E.en_cours) charge.t = setTimeout(() => charge().catch(() => {}), 8000);
 }
@@ -40,7 +40,7 @@ function rendre() {
   $('#onglets').innerHTML = ONG.map(([k, l]) => `<a class="chip${onglet() === k ? ' on' : ''}" href="#/${k}">${l}</a>`).join('');
   $('#etat').textContent = E.en_cours ? 'elle pense…' : E.occupe ? 'calcul en cours' : '';
   if (!slug) { vue.innerHTML = '<p class="mut">Aucun personnage.</p>'; return; }
-  ({journal: vueJournal, fiche: vueFiche, cartes: vueCartes, ecrivain: vueEcrivain}[onglet()] || vueJournal)();
+  ({journal: vueJournal, fiche: vueFiche, cartes: vueCartes, ecrivain: vueEcrivain, references: vueRefs}[onglet()] || vueJournal)();
 }
 
 // --- Journal -----------------------------------------------------------------------------------------
@@ -152,7 +152,29 @@ function vueEcrivain() {
 }
 
 // --- Actions -----------------------------------------------------------------------------------------
+function vueRefs() {
+  const tot = E.references.reduce((s, r) => s + r.mo, 0);
+  vue.innerHTML = `<div class="panel"><h2>Vidéos de référence <small>${E.references.length} vidéo(s), ${Math.round(tot)} Mo</small></h2>
+    <p>Déposez ici les vidéos qui vous servent de modèle. Elles restent sur ce serveur, sous un nom neutre. L'assistant ne les ouvre pas : une analyse automatique n'en tirera que des mesures (durée, nombre et durée des plans, cadrage, mouvement, lumière, son).</p>
+    <div class="row"><input type="file" id="reff" accept="video/*" multiple><button class="p" data-a="deposer">${ic('ajouter')}Déposer</button><span class="mut" id="refp"></span></div>
+    ${aide('600 Mo au plus par vidéo (mp4, mov, webm, mkv, m4v). Sur téléphone, restez sur la page pendant l\'envoi.')}</div>
+    ${E.references.map(r => `<div class="panel" data-ref="${esc(r.nom)}"><div class="row"><b>${esc(r.nom)}</b><span class="mut">${r.mo} Mo</span><span class="sp"></span>
+      <button data-a="refnote">${ic('valider')}Enregistrer la note</button><button data-a="refretirer">${ic('supprimer')}Retirer</button></div>
+      <textarea rows="2" placeholder="Ce que vous aimez dans cette vidéo (lu par vous seul)">${esc((P.ref_notes || {})[r.nom] || '')}</textarea></div>`).join('')}`;
+}
 const ACT = {
+  deposer: async () => {
+    const fs = [...$('#reff').files]; if (!fs.length) return toast('Choisir une ou plusieurs vidéos.');
+    for (const [i, f] of fs.entries()) {
+      $('#refp').textContent = `envoi ${i + 1} sur ${fs.length}…`;
+      const r = await fetch('/api/v/depot?ext=' + encodeURIComponent((f.name.split('.').pop() || '').toLowerCase()), {method: 'POST', body: f});
+      const j = await r.json().catch(() => ({ok: false, error: 'réponse illisible (' + r.status + ')'}));
+      if (!j.ok) throw new Error(j.error || 'erreur');
+    }
+    toast('Déposé.', true); await charge();
+  },
+  refnote: async a => { const p = a.closest('[data-ref]'); await api('/api/v/ref', {nom: p.dataset.ref, note: $('textarea', p).value}); toast('Enregistré.', true); },
+  refretirer: async a => { const p = a.closest('[data-ref]'); if (!confirm('Retirer cette vidéo ?')) return; await api('/api/v/ref', {nom: p.dataset.ref, retirer: true}); await charge(); },
   penser: async () => { await api('/api/v/lancer', {slug, jours: +$('#jours').value || 1, debut: $('#debut').value}); toast('Lancé : elle pense.', true); await charge(); },
   generer: async () => { if (!confirm('Générer la fiche de vie d\'après le casting ? Le texte actuel sera remplacé.')) return; await api('/api/v/lancer', {slug, jours: 0, generer: true}); toast('Lancé.', true); await charge(); },
   retirer: async el => { if (!confirm('Retirer cette journée du journal ?')) return; await api('/api/v/jour', {slug, date: el.dataset.d}); await charge(); },
