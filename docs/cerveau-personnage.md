@@ -85,3 +85,58 @@ n'a pas envie, des choses qu'elle refuse, des souvenirs qui reviennent, et un ca
 **Partage.** L'assistant ecrit le socle public, la vie en cours, les jauges et les evenements. Le volet intime du socle et de
 la vie en cours (ses gouts, son histoire, ses envies precises) est ecrit par le proprietaire ou par l'ecrivain, dans des cases
 que l'assistant ne lit pas ; la jauge « envie » et le niveau restent des chiffres.
+
+## Le raisonnement : elle pense, on ne calcule pas à sa place (13/12/2026)
+
+Demande du propriétaire : lui donner le raisonnement naturel d'une vraie personne
+qui serait comme elle, avec sa spontanéité, son caractère et ce qui l'influence de
+l'extérieur ; tout cela se traduit en contenus.
+
+Principe : les jauges ne décident pas. Elles sont le résumé de ce qu'elle a pensé.
+Le moteur est une **pensée à la première personne**, écrite par le modèle de texte
+qui joue son rôle.
+
+### Ce qu'elle reçoit avant de penser
+
+1. Qui elle est (socle) et où elle en est (vie en cours).
+2. Sa mémoire : hier en détail, la semaine en résumé, les faits marquants gardés
+   pour toujours (première vente, dispute, voyage).
+3. Le monde du jour, pris dans le réel quand c'est possible : météo de sa ville,
+   jour de la semaine, fêtes et saisons du pays, fin de mois.
+4. Un imprévu tiré au sort, rare et petit (panne, invitation, client drôle, amie
+   qui débarque).
+5. Le retour de son activité : ce qui a plu, ce qui s'est vendu, ce qui a fait
+   un flop, en chiffres.
+
+### Trois moments de pensée par jour
+
+- **Le matin** : comment elle se sent, ce qu'elle a envie de faire, ce qu'elle
+  prévoit.
+- **Dans la journée** : une impulsion possible, non prévue le matin (une belle
+  lumière, un compliment, un coup de cafard). C'est la spontanéité : elle peut
+  changer d'avis, annuler, improviser.
+- **Le soir** : ce qui s'est vraiment passé, ce qu'elle en retient, ce que ça
+  change pour demain. C'est ce texte qui entre au journal.
+
+### Ce qui sort de sa pensée
+
+Une décision, sous forme de bon de tournage : quoi (rien, photo, vidéo), pour qui
+(public ou payant), où, quand, quelle lumière, quelle tenue, quelle humeur, quel
+niveau, quelles cartes. L'humeur colore le rendu : expression, énergie, cadrage
+(selfie pris sur le vif ou pose soignée), légende.
+
+### Garde-fous de vraisemblance
+
+- Son caractère pèse plus que la logique : elle peut faire le choix qui ne
+  l'arrange pas.
+- Pas de saut de niveau sans raison écrite dans le journal.
+- Une habitude se voit (ses lieux, ses heures, ses tics de langage).
+- Rien ne se répète à l'identique ; un refus reste possible chaque jour.
+
+### Couture entre les deux plumes
+
+Sa pensée publique est écrite par l'étage patronne. Elle est transmise telle
+quelle à l'écrivain, qui écrit la suite intime de la même pensée, dans le même
+ton. Le sens est unique : l'écrivain lit la partie publique, l'assistant ne lit
+jamais la partie intime et ne reçoit en retour que des repères neutres (niveau,
+numéros de cartes, lieu, durée, « fait » ou « pas fait »).
