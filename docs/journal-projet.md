@@ -1017,3 +1017,9 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
   de tournage, espace « Vie ». Premier essai sur `girls_ai_essai` : fiche de vie et trois journées, 0,30 $ (dont le
   premier téléchargement du modèle, 25 Go sur le volume). Écriture jugée plate avec Mistral Nemo ; écrivain non essayé.
 - Dépense GPU du jour : 0,98 $ sur 20 $.
+
+### 13/12/2026 (soir) : la pensée publique passe par Claude, avec l'abonnement
+
+- Demande du propriétaire : utiliser son abonnement Claude plutôt que l'API. Le pont existait déjà (service `girls-ai-writer`, `claude -p` sans outil) : `pilot/plume.py` reçoit `PlumeClaude`, qui dépose ses demandes dans `data/ecriture` ; le rédacteur accepte un modèle par demande (liste fermée : sonnet, opus, haiku). Réglage : `data/vie/plume.json`, clé `claude` (`opus` par défaut, vide pour revenir au modèle ouvert du pod).
+- Le pod de texte n'est plus loué qu'au premier texte demandé à l'écrivain (niveau 2 ou plus) ; l'écrivain ne passe jamais par Claude.
+- Essai sur `girls_ai_essai`, 16 au 18/12 : trois journées en une minute, 0 $. Écriture nettement meilleure (fil d'un jour à l'autre, détails, caractère). Défauts : aucun bon de tournage en trois jours (elle boude après des séries sans image gardée, artefact de mon personnage d'essai) et « change son plan » trois jours sur trois. Rien de prouvé sur Luz.
