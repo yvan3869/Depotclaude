@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from . import perso, runpod, workflows
+from . import cerveau, perso, runpod, workflows
 from .comfy import Comfy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1658,6 +1658,16 @@ def main():
     en = sub.add_parser("entrainer", help="entraine la LoRA d'un personnage d'apres un lot de l'atelier, sur un pod a lui, puis tire des images d'essai")
     en.add_argument("lot")
     en.set_defaults(fn=lambda a: perso.entrainer(a, load_config(a)))
+    vi = sub.add_parser("vie", help="le cerveau d'un personnage : fiche de vie generee, journees pensees, bons de tournage (docs/cerveau-personnage.md)")
+    vi.add_argument("slug")
+    vi.add_argument("--generer", action="store_true", help="ecrit la fiche de vie d'apres la fiche de casting")
+    vi.add_argument("--jours", type=int, default=1, help="nombre de journees a penser (31 au plus)")
+    vi.add_argument("--debut", help="premier jour (AAAA-MM-JJ), aujourd'hui par defaut")
+    vi.add_argument("--ecrivain", help="fichier de l'ecrivain a la place de data/vie/ecrivain.json (essais)")
+    vi.add_argument("--cartes", help="fichier de cartes a la place de data/vie/cartes.json (essais)")
+    vi.add_argument("--sans-ecrivain", action="store_true")
+    vi.add_argument("--data", default=os.environ.get("DATA_DIR", str(ROOT / "server" / "data")))
+    vi.set_defaults(fn=lambda a: cerveau.commande(a, load_config(a), log))
     a = ap.parse_args()
     try:
         sys.exit(a.fn(a) or 0)
