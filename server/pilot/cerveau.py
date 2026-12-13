@@ -393,7 +393,8 @@ class Cerveau:
         c = self.casting()
         fi = c.get("fiche") if isinstance(c.get("fiche"), dict) else {}
         cast = "\n".join(x for x in [f"{_c(c.get('nom'), 60)}, {_n(c.get('age'), 21, 99, 30)} ans. {_c(c.get('accroche'), 300)}",
-                                      *(_c(fi.get(k), 1500) for k in ("identite", "personnalite", "univers") if fi.get(k)),
+                                      *(_c(fi.get(k), 1500) for k in ("identite",) if fi.get(k)),  # les autres cases du casting peuvent porter de l'intime : la plume publique ne les lit pas
+                                      _c((c.get("ecriture") or {}).get("ton"), 300),
                                       "Ses lieux : " + " ; ".join(_c(str(x).split("|")[0], 60) for x in c.get("lieux") or [])] if x)
         j = self._demander(p, "Tu es scénariste. Tu réponds uniquement par l'objet JSON demandé, sans aucun texte autour.", Q_FICHE.replace("CASTING", cast), ("socle", "vie"), 1800)
         f = self.fiche()

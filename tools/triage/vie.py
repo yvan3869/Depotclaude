@@ -1,0 +1,198 @@
+"""Espace « Vie » : le cerveau d'un personnage (docs/cerveau-personnage.md). Fiche de vie, journal, cartes, ecrivain.
+
+Deux familles de routes :
+- /api/v/etat et les ecritures : fiche de vie et journal publics, et seulement des comptes pour le reste ;
+- /api/v/prive : la consigne de l'ecrivain, le texte des cartes, le volet et le journal intimes, les scenes. Ces
+  textes appartiennent au proprietaire : l'assistant n'appelle jamais cette route.
+Le calcul (python -m pilot vie) tourne sur un pod a lui, supprime a la fin, annonce dans la file comme les autres.
+"""
+import json
+import re
+import subprocess
+import sys
+import time
+from datetime import date as Date
+
+CATEGORIES = ("pose", "acte", "tenue", "situation", "lieu", "autre")
+
+
+def _c(x, n):
+    return str(x or "").strip()[:n]
+
+
+class Vie:
+    def __init__(self, data, repo, studio, atelier):
+        self.data, self.repo, self.studio, self.at = data, repo, studio, atelier
+        self.commun = data / "vie"
+        self.log = self.commun / "run.log"
+        self.proc = None
+        srv = str(repo / "server")
+        if srv not in sys.path:
+            sys.path.insert(0, srv)
+
+    def _cv(self, slug):
+        from pilot import cerveau
+        return cerveau.Cerveau(self.data, str(slug or ""))
+
+    def _lire(self, nom, defaut):
+        try:
+            return json.loads((self.commun / nom).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return defaut
+
+    def _ecrire(self, nom, d):
+        self.commun.mkdir(parents=True, exist_ok=True)
+        (self.commun / nom).write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def en_cours(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def personnages(self):
+        out = []
+        for p in sorted((self.data / "personnages").glob("*.json")):
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                out.append({"slug": p.stem, "nom": _c(d.get("nom"), 60) or p.stem, "statut": _c(d.get("statut"), 20)})
+            except (OSError, ValueError):
+                pass
+        return out
+
+    # --- lecture publique -----------------------------------------------------------------------------------
+    def etat(self, slug):
+        from pilot import cerveau, plume
+        ps = self.personnages()
+        slug = slug if any(p["slug"] == slug for p in ps) else (ps[0]["slug"] if ps else "")
+        e, cartes = self._lire("ecrivain.json", {}), self._lire("cartes.json", [])
+        out = {"personnages": ps, "slug": slug, "en_cours": self.en_cours(), "occupe": self.studio.running(),
+               "champs": {"socle": cerveau.SOCLE, "vie": cerveau.VIE}, "categories": CATEGORIES, "niveau_max": cerveau.NIVEAU_MAX,
+               "plume": {"modele": self._lire("plume.json", {}).get("modele") or plume.MODELE},
+               "ecrivain": {"modele": bool(_c(e.get("modele"), 200)), "consigne": len(str(e.get("consigne") or ""))},
+               "cartes": {str(n): sum(1 for c in cartes if isinstance(c, dict) and c.get("niveau") == n) for n in range(1, cerveau.NIVEAU_MAX + 1)}}
+        try:
+            out["suivi"] = [l for l in self.log.read_text(encoding="utf-8").splitlines() if " vie : " in l or " plume : " in l or "ARRET" in l][-12:]
+        except OSError:
+            out["suivi"] = []
+        if slug:
+            c = self._cv(slug)
+            d = c.d / "intime"
+            out |= {"fiche": c.fiche(), "journal": c.journal()[-60:], "lieux": [str(x).split("|")[0].strip() for x in c.casting().get("lieux") or []],
+                    "intime": {"socle": (d / "socle.txt").stat().st_size if (d / "socle.txt").exists() else 0,
+                               "journal": sum(1 for _ in open(d / "journal.jsonl", encoding="utf-8")) if (d / "journal.jsonl").exists() else 0}}
+        return out
+
+    # --- lecture privee : pour la page du proprietaire seulement --------------------------------------------
+    def prive(self, slug):
+        e = self._lire("ecrivain.json", {})
+        out = {"ecrivain": {"modele": _c(e.get("modele"), 200), "quant": _c(e.get("quant"), 4), "consigne": str(e.get("consigne") or ""),
+                            "max": e.get("max") or 1200, "temp": e.get("temp") or 0.9},
+               "cartes": [c for c in self._lire("cartes.json", []) if isinstance(c, dict)]}
+        if slug:
+            d = self._cv(slug).d / "intime"
+            try:
+                out["socle"] = (d / "socle.txt").read_text(encoding="utf-8")
+            except OSError:
+                out["socle"] = ""
+            try:
+                out["journal"] = [json.loads(l) for l in (d / "journal.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+            except (OSError, ValueError):
+                out["journal"] = []
+            out["scenes"] = {p.stem: p.read_text(encoding="utf-8") for p in sorted((d / "scenes").glob("*.txt"))[-40:]} if (d / "scenes").exists() else {}
+        return out
+
+    # --- ecritures ------------------------------------------------------------------------------------------
+    def fiche(self, b):
+        from pilot import cerveau
+        c, n = self._cv(b.get("slug")), b.get("fiche") or {}
+        f = c.fiche()
+        for bloc, cles in (("socle", cerveau.SOCLE), ("vie", cerveau.VIE)):
+            f[bloc] = {k: _c((n.get(bloc) or {}).get(k), 1200) for k, _ in cles}
+        f["garde_robes"] = {k: _c((n.get("garde_robes") or {}).get(k), 600) for k in ("jours", "achetee")}
+        f["ville"], f["pays"] = _c(n.get("ville"), 80), _c(n.get("pays"), 80)
+        for k in ("lat", "lon"):
+            try:
+                f[k] = round(float(str(n.get(k)).replace(",", ".")), 3)
+            except (TypeError, ValueError):
+                f.pop(k, None)
+        f["imprevus"] = [_c(x, 200) for x in n.get("imprevus") or [] if _c(x, 200)][:30]
+        f["fetes"] = [{"jour": x["jour"], "nom": _c(x.get("nom"), 80)} for x in n.get("fetes") or [] if isinstance(x, dict) and re.fullmatch(r"\d\d-\d\d", str(x.get("jour")))][:40]
+        f["durables"] = [_c(x, 220) for x in n.get("durables") or [] if _c(x, 220)][:40]
+        f["niveau_atteint"] = max(1, min(cerveau.NIVEAU_MAX, int(n.get("niveau_atteint") or 1)))
+        f["palier"] = max(1, min(50, int(n.get("palier") or 5)))
+        c.ecrire_fiche(f)
+        return {"fiche": c.fiche()}
+
+    def ecrivain(self, b):
+        modele = _c(b.get("modele"), 200)
+        if modele and not re.fullmatch(r"[\w.-]+/[\w.-]+", modele):
+            raise ValueError("modèle : écrire son nom Hugging Face, sous la forme auteur/modele")
+        self._ecrire("ecrivain.json", {"modele": modele, "quant": b.get("quant") if b.get("quant") in ("4bit", "8bit") else "", "consigne": str(b.get("consigne") or "")[:12000],
+                                       "max": max(200, min(3000, int(b.get("max") or 1200))), "temp": max(0.1, min(1.5, float(b.get("temp") or 0.9)))})
+        return {}
+
+    def cartes(self, b):
+        from pilot import cerveau
+        vues, out = set(), []
+        for c in b.get("cartes") or []:
+            if not isinstance(c, dict) or not _c(c.get("texte"), 2000):
+                continue
+            n = int(c["n"]) if str(c.get("n", "")).isdigit() and int(c["n"]) not in vues else 0
+            out.append({"n": n, "niveau": max(1, min(cerveau.NIVEAU_MAX, int(c.get("niveau") or 1))), "categorie": c.get("categorie") if c.get("categorie") in CATEGORIES else "autre",
+                        "texte": _c(c.get("texte"), 2000), "actif": c.get("actif", True) is not False})
+            vues.add(n)
+        suiv = max(vues | {0}) + 1
+        for c in out:  # un numero ne change jamais et n'est jamais reutilise par une autre carte de la liste
+            if not c["n"]:
+                c["n"], suiv = suiv, suiv + 1
+        self._ecrire("cartes.json", out)
+        return {"cartes": len(out)}
+
+    def intime(self, b):
+        d = self._cv(b.get("slug")).d / "intime"
+        d.mkdir(parents=True, exist_ok=True)
+        if "socle" in b:
+            (d / "socle.txt").write_text(str(b.get("socle") or "")[:6000], encoding="utf-8")
+        if isinstance(b.get("journal"), list):
+            js = [{"date": _c(x.get("date"), 10), "bon": x.get("bon"), "texte": str(x.get("texte") or "")[:6000]} for x in b["journal"] if isinstance(x, dict)]
+            (d / "journal.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in js), encoding="utf-8")
+        return {}
+
+    def jour(self, b):
+        """Retire une journee du journal public (elle pourra etre repensee)."""
+        c = self._cv(b.get("slug"))
+        js = [j for j in c.journal() if j.get("date") != b.get("date")]
+        (c.d / "journal.jsonl").write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in js), encoding="utf-8")
+        return {}
+
+    def lancer(self, b):
+        c = self._cv(b.get("slug"))
+        jours = max(0, min(14, int(b.get("jours") or 0)))
+        generer = bool(b.get("generer"))
+        if not jours and not generer:
+            raise ValueError("rien à lancer")
+        debut = Date.fromisoformat(str(b.get("debut"))) if b.get("debut") else Date.today()
+        if self.studio.running() or self.en_cours() or self.at.chaine_active():
+            raise ValueError("un calcul est déjà en cours : attendre sa fin")
+        if not self.studio.can_run():
+            raise ValueError("clé RunPod absente : lancement impossible depuis l'interface")
+        f = c.fiche()
+        if jours and not generer and not (any(f["socle"].values()) and any(f["vie"].values())):
+            raise ValueError("fiche de vie vide : la générer ou la remplir d'abord")
+        self.commun.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, "-m", "pilot", "vie", c.slug, "--jours", str(jours), "--debut", debut.isoformat(), "--data", str(self.data)] + (["--generer"] if generer else [])
+        self.proc = self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
+        self.studio.poser(f"Vie de {c.casting().get('nom') or c.slug}")
+        return {"lance": jours, "t": int(time.time())}
+
+    # --- routes ---------------------------------------------------------------------------------------------
+    def get(self, path, q):
+        slug = str((q.get("slug") or [""])[0])[:40]
+        if path == "/api/v/etat":
+            return self.etat(slug)
+        if path == "/api/v/prive":
+            return self.prive(slug)
+        return None
+
+    def post(self, path, b):
+        f = {"/api/v/fiche": self.fiche, "/api/v/ecrivain": self.ecrivain, "/api/v/cartes": self.cartes, "/api/v/intime": self.intime,
+             "/api/v/jour": self.jour, "/api/v/lancer": self.lancer}.get(path)
+        return f(b) if f else None

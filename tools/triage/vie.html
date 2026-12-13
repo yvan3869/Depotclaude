@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vie - le cerveau des personnages</title>
+<meta name="theme-color" content="#0e0c13">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  .jour { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); margin-top:10px; padding:10px 12px; }
+  .jour > summary { cursor:pointer; list-style:none; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .jour > summary::-webkit-details-marker { display:none; }
+  .jour h4 { margin:12px 0 2px; font-size:13px; color:var(--acc); text-transform:uppercase; letter-spacing:.04em; }
+  .jour p { margin:2px 0 0; font-size:15px; line-height:1.5; }
+  .bon { border-left:3px solid var(--acc); padding:4px 0 4px 10px; margin-top:8px; font-size:14px; }
+  .jg { display:flex; gap:4px; flex-wrap:wrap; margin-top:6px; }
+  .carte { display:grid; grid-template-columns:auto 1fr 1fr auto; gap:6px; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .carte textarea { grid-column:1 / -1; }
+  .deux { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  textarea { min-height:64px; }
+</style></head><body>
+<header><div class="l1"><a href="/">Studio</a><b>Vie</b><span class="sp"></span><small id="etat"></small></div>
+  <div class="chips" id="persos"></div><div class="chips" id="onglets"></div></header>
+<main id="vue"></main>
+<script src="/ui.js"></script>
+<script>
+let E = null, P = null, slug = '';
+try { slug = localStorage.getItem('vie:slug') || ''; } catch (e) {}
+const vue = $('#vue'), ONG = [['journal', 'Journal'], ['fiche', 'Fiche de vie'], ['cartes', 'Cartes'], ['ecrivain', 'Écrivain']];
+const onglet = () => (location.hash.slice(2) || 'journal');
+const JG = [['energie', 'Énergie'], ['humeur', 'Humeur'], ['envie', 'Envie'], ['argent', "Pression d'argent"], ['sociabilite', 'Envie de monde']];
+const ta = (k, lab, v, a = '', rows = 2) => `<label>${esc(lab)}<textarea data-k="${k}" rows="${rows}">${esc(v || '')}</textarea>${aide(a)}</label>`;
+
+async function charge() {
+  E = await api('/api/v/etat?slug=' + encodeURIComponent(slug)); slug = E.slug;
+  try { localStorage.setItem('vie:slug', slug); } catch (e) {}
+  if (['cartes', 'ecrivain'].includes(onglet())) P = await api('/api/v/prive?slug=' + encodeURIComponent(slug));
+  rendre();
+  clearTimeout(charge.t); if (E.en_cours) charge.t = setTimeout(() => charge().catch(() => {}), 8000);
+}
+function rendre() {
+  $('#persos').innerHTML = E.personnages.map(p => `<a class="chip${p.slug === slug ? ' on' : ''}" data-p="${esc(p.slug)}">${esc(p.nom)}</a>`).join('');
+  $('#onglets').innerHTML = ONG.map(([k, l]) => `<a class="chip${onglet() === k ? ' on' : ''}" href="#/${k}">${l}</a>`).join('');
+  $('#etat').textContent = E.en_cours ? 'elle pense…' : E.occupe ? 'calcul en cours' : '';
+  if (!slug) { vue.innerHTML = '<p class="mut">Aucun personnage.</p>'; return; }
+  ({journal: vueJournal, fiche: vueFiche, cartes: vueCartes, ecrivain: vueEcrivain}[onglet()] || vueJournal)();
+}
+
+// --- Journal -----------------------------------------------------------------------------------------
+function bon(b) {
+  const st = b.fait === true ? '<span class="badge v">fait</span>' : b.fait === false ? '<span class="badge">pas fait</span>' : '<span class="badge">attend l\'écrivain</span>';
+  return `<div class="bon"><b>${b.quoi === 'video' ? 'Vidéo' : 'Photo'} · ${esc(b.pour)} · niveau ${b.niveau}</b> ${st}<br>
+    <span class="mut">${esc([b.lieu, b.moment, b.lumiere, b.humeur, b.cadrage].filter(Boolean).join(' · '))}</span>
+    ${b.tenue ? `<br>Tenue : ${esc(b.tenue)}` : ''}${b.legende ? `<br>Légende : « ${esc(b.legende)} »` : ''}
+    ${b.cartes && b.cartes.length ? `<br><span class="mut">Cartes ${b.cartes.join(', ')} · ${b.duree_min} min</span>` : ''}</div>`;
+}
+function vueJournal() {
+  const f = E.fiche, vide = !Object.values(f.socle).some(Boolean), js = [...E.journal].reverse();
+  const dem = new Date(); if (E.journal.length) { const d = new Date(E.journal[E.journal.length - 1].date); d.setDate(d.getDate() + 1); if (d > dem) dem.setTime(d.getTime()); }
+  vue.innerHTML = `<div class="panel">
+      ${vide ? `<p>Elle n'a pas encore de fiche de vie. Ouvrir l'onglet « Fiche de vie » pour la générer.</p>` : `
+      <div class="deux"><label>Premier jour<input type="date" id="debut" value="${dem.toISOString().slice(0, 10)}"></label>
+      <label>Nombre de journées<input type="number" id="jours" min="1" max="14" value="1"></label></div>
+      <div class="row"><button class="p" data-a="penser"${E.en_cours || E.occupe ? ' disabled' : ''}>${ic('lancer')}Faire vivre ces journées</button>
+        <span class="mut">Un pod de texte, supprimé à la fin : environ 0,10 $ pour une journée, 0,30 $ pour une semaine.</span></div>`}
+      ${E.suivi.length ? `<details class="pli"><summary>Dernier lancement</summary><pre>${esc(E.suivi.map(l => l.replace(/^\S+ (vie|plume) : /, '')).join('\n'))}</pre></details>` : ''}
+      <p class="mut">Niveau le plus osé déjà fait : ${f.niveau_atteint} sur ${E.niveau_max}. Écrivain : ${E.ecrivain.modele && E.ecrivain.consigne ? 'prêt' : 'emplacement vide (les contenus de niveau 2 et plus attendent)'}.</p></div>
+    ${js.map((j, i) => `<details class="jour"${i === 0 ? ' open' : ''}><summary><b>${esc(j.monde.jour)}</b><span class="mut">${esc(j.monde.meteo || '')}</span>
+        <span class="sp"></span><span class="badge">${j.bons.length} contenu(s)</span></summary>
+      <div class="jg">${JG.map(([k, l]) => `<span class="badge${j.jauges[k] >= 7 ? ' v' : ''}">${l} ${j.jauges[k]}</span>`).join('')}${j.jauges.humeur_mot ? `<span class="badge">${esc(j.jauges.humeur_mot)}</span>` : ''}</div>
+      ${j.monde.imprevu ? `<p class="mut">Imprévu : ${esc(j.monde.imprevu)}</p>` : ''}${j.monde.etincelle ? `<p class="mut">Dans la journée : ${esc(j.monde.etincelle)}</p>` : ''}
+      <h4>Le matin</h4><p>${esc(j.matin.pensee)}</p>
+      <h4>Dans la journée${j.journee.change ? ' (elle change son plan)' : ''}</h4><p>${esc(j.journee.pensee)}</p><p class="mut">${esc(j.journee.decision)}</p>
+      <h4>Le soir</h4><p>${esc(j.soir.recit)}</p><p class="mut">À retenir : ${esc(j.soir.retenir)}</p>
+      ${j.bons.length ? `<h4>Bons de tournage</h4>${j.bons.map(bon).join('')}` : ''}
+      <div class="row"><span class="sp"></span>${bi('supprimer', 'Retirer cette journée', `data-a="retirer" data-d="${j.date}"`)}</div></details>`).join('') || '<p class="mut">Aucune journée écrite.</p>'}`;
+}
+
+// --- Fiche de vie ------------------------------------------------------------------------------------
+function vueFiche() {
+  const f = E.fiche;
+  vue.innerHTML = `<div class="panel" id="ff">
+    <div class="row"><button data-a="generer"${E.en_cours || E.occupe ? ' disabled' : ''}>${ic('idee')}Générer d'après le casting</button>
+      <span class="mut">Écrit toute la fiche à partir de la fiche de casting (environ 0,10 $). Remplace ce qui est ci-dessous, sauf ses souvenirs.</span></div>
+    <h2>Le socle <small>ne change presque jamais</small></h2>
+    ${E.champs.socle.map(([k, l]) => ta('socle.' + k, l, f.socle[k])).join('')}
+    <h2>Sa vie en ce moment <small>change sur des semaines</small></h2>
+    ${E.champs.vie.map(([k, l]) => ta('vie.' + k, l, f.vie[k])).join('')}
+    ${ta('garde_robes.jours', 'Garde-robe de tous les jours', f.garde_robes.jours)}
+    ${ta('garde_robes.achetee', "Garde-robe achetée avec l'argent des abonnés", f.garde_robes.achetee)}
+    <h2>Son monde</h2>
+    <div class="deux"><label>Ville<input data-k="ville" value="${esc(f.ville || '')}"></label><label>Pays<input data-k="pays" value="${esc(f.pays || '')}"></label>
+      <label>Latitude<input data-k="lat" value="${esc(f.lat ?? '')}"></label><label>Longitude<input data-k="lon" value="${esc(f.lon ?? '')}"></label></div>
+    ${aide('La position sert à prendre la vraie météo de sa ville chaque jour.')}
+    ${ta('imprevus', 'Imprévus possibles (un par ligne)', (f.imprevus || []).join('\n'), 'Un jour sur trois environ, un de ces imprévus lui arrive.', 6)}
+    ${ta('fetes', 'Fêtes et moments forts (un par ligne : MM-JJ puis le nom)', (f.fetes || []).map(x => x.jour + ' ' + x.nom).join('\n'), '', 4)}
+    ${ta('durables', "Ce qu'elle n'oubliera pas (un par ligne)", (f.durables || []).join('\n'), 'Rempli tout seul au fil des jours ; vous pouvez corriger.', 4)}
+    <h2>Sa progression</h2>
+    <div class="deux"><label>Niveau le plus osé déjà fait (1 à ${E.niveau_max})<input type="number" min="1" max="${E.niveau_max}" data-k="niveau_atteint" value="${f.niveau_atteint}"></label>
+      <label>Contenus avant de monter d'un niveau<input type="number" min="1" max="50" data-k="palier" value="${f.palier}"></label></div>
+    <div class="row"><button class="p" data-a="fiche">${ic('valider')}Enregistrer</button></div></div>`;
+}
+function lireFiche() {
+  const f = {socle: {}, vie: {}, garde_robes: {}};
+  $$('#ff [data-k]').forEach(el => {
+    const k = el.dataset.k, v = el.value;
+    if (k.includes('.')) { const [a, b] = k.split('.'); f[a][b] = v; }
+    else if (k === 'imprevus' || k === 'durables') f[k] = v.split('\n').map(s => s.trim()).filter(Boolean);
+    else if (k === 'fetes') f[k] = v.split('\n').map(s => s.trim().match(/^(\d\d-\d\d)\s+(.+)$/)).filter(Boolean).map(m => ({jour: m[1], nom: m[2]}));
+    else f[k] = v;
+  });
+  return f;
+}
+
+// --- Cartes ------------------------------------------------------------------------------------------
+function vueCartes() {
+  const sel = (v, l, attr) => `<select ${attr}>${l.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  const niv = [...Array(E.niveau_max)].map((_, i) => [i + 1, 'Niveau ' + (i + 1)]);
+  vue.innerHTML = `<div class="panel"><p>Une carte = une pose, un acte, une tenue ou une situation, avec vos mots. L'écrivain pioche dans les cartes du niveau du jour et les combine. Un numéro ne change jamais.</p>
+    <div id="lc">${P.cartes.map(c => `<div class="carte" data-n="${c.n}"><b>${c.n}</b>${sel(c.niveau, niv, 'data-c="niveau"')}${sel(c.categorie, E.categories.map(k => [k, k]), 'data-c="categorie"')}
+      <label class="c"><input type="checkbox" data-c="actif"${c.actif !== false ? ' checked' : ''}>active</label><textarea data-c="texte" rows="2">${esc(c.texte)}</textarea></div>`).join('')}</div>
+    <div class="row"><button data-a="carte">${ic('ajouter')}Nouvelle carte</button><span class="sp"></span><button class="p" data-a="cartes">${ic('valider')}Enregistrer</button></div>
+    ${aide('Pour retirer une carte : vider son texte, ou la décocher pour la garder de côté.')}</div>`;
+}
+function nouvelleCarte() {
+  const niv = [...Array(E.niveau_max)].map((_, i) => `<option value="${i + 1}">Niveau ${i + 1}</option>`).join('');
+  $('#lc').insertAdjacentHTML('beforeend', `<div class="carte" data-n=""><b>+</b><select data-c="niveau">${niv}</select><select data-c="categorie">${E.categories.map(k => `<option>${k}</option>`).join('')}</select>
+    <label class="c"><input type="checkbox" data-c="actif" checked>active</label><textarea data-c="texte" rows="2"></textarea></div>`);
+  $('#lc').lastElementChild.querySelector('textarea').focus();
+}
+
+// --- Ecrivain ----------------------------------------------------------------------------------------
+function vueEcrivain() {
+  const e = P.ecrivain, nom = (E.personnages.find(p => p.slug === slug) || {}).nom || slug;
+  vue.innerHTML = `<div class="panel" id="fe"><h2>L'écrivain <small>le même pour tous les personnages</small></h2>
+    <p>Il écrit tout le volet intime : les scènes et le journal intime. Vous choisissez son modèle et vous écrivez sa consigne. Il lit la pensée du jour, vos cartes et le journal intime ; ses textes restent ici.</p>
+    <label>Modèle (nom Hugging Face : auteur/modele)<input data-e="modele" value="${esc(e.modele)}" placeholder="auteur/modele">${aide('Un modèle de texte au format « transformers » (fichiers safetensors). Il est téléchargé sur le volume au premier lancement.')}</label>
+    <div class="deux"><label>Compression<select data-e="quant">${[['', 'aucune (jusqu\'à 14 milliards de paramètres)'], ['8bit', '8 bits (jusqu\'à 24)'], ['4bit', '4 bits (jusqu\'à 40)']].map(([k, t]) => `<option value="${k}"${e.quant === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Longueur maximale<input type="number" data-e="max" min="200" max="3000" value="${e.max}"></label></div>
+    <label>Fantaisie (0,1 sage à 1,5 débridé)<input data-e="temp" value="${e.temp}"></label>
+    <label>Consigne<textarea data-e="consigne" rows="10" placeholder="Qui il est, son ton, ce qu'il doit écrire, ce qu'il ne doit jamais écrire.">${esc(e.consigne)}</textarea>
+      ${aide('La forme de sa réponse (scène, journal, repères) est demandée automatiquement : inutile de la préciser.')}</label>
+    <div class="row"><button class="p" data-a="ecrivain">${ic('valider')}Enregistrer</button></div></div>
+    <div class="panel"><h2>Volet intime de ${esc(nom)}</h2>
+      <label>Ce que l'écrivain doit savoir d'elle<textarea id="socle" rows="8" placeholder="Ses goûts, son histoire, ses envies, ce qu'elle refuse.">${esc(P.socle || '')}</textarea></label>
+      <div class="row"><button class="p" data-a="socle">${ic('valider')}Enregistrer</button></div></div>
+    <div class="panel"><h2>Journal intime <small>${(P.journal || []).length} entrée(s)</small></h2>
+      <div id="ji">${(P.journal || []).map((x, i) => `<label>${esc(x.date)}<textarea data-i="${i}" rows="5">${esc(x.texte)}</textarea></label>`).join('') || '<p class="mut">Vide.</p>'}</div>
+      ${(P.journal || []).length ? `<div class="row"><button class="p" data-a="journal">${ic('valider')}Enregistrer mes corrections</button></div>` : ''}
+      ${Object.entries(P.scenes || {}).reverse().map(([k, t]) => `<details class="pli"><summary>Scène ${esc(k)}</summary><pre style="white-space:pre-wrap">${esc(t)}</pre></details>`).join('')}</div>`;
+}
+
+// --- Actions -----------------------------------------------------------------------------------------
+const ACT = {
+  penser: async () => { await api('/api/v/lancer', {slug, jours: +$('#jours').value || 1, debut: $('#debut').value}); toast('Lancé : elle pense.', true); await charge(); },
+  generer: async () => { if (!confirm('Générer la fiche de vie d\'après le casting ? Le texte actuel sera remplacé.')) return; await api('/api/v/lancer', {slug, jours: 0, generer: true}); toast('Lancé.', true); await charge(); },
+  retirer: async el => { if (!confirm('Retirer cette journée du journal ?')) return; await api('/api/v/jour', {slug, date: el.dataset.d}); await charge(); },
+  fiche: async () => { await api('/api/v/fiche', {slug, fiche: lireFiche()}); toast('Enregistré.', true); await charge(); },
+  carte: nouvelleCarte,
+  cartes: async () => {
+    const cartes = $$('#lc .carte').map(c => ({n: c.dataset.n, niveau: +$('[data-c=niveau]', c).value, categorie: $('[data-c=categorie]', c).value, actif: $('[data-c=actif]', c).checked, texte: $('[data-c=texte]', c).value}));
+    await api('/api/v/cartes', {cartes}); toast('Enregistré.', true); await charge();
+  },
+  ecrivain: async () => { const b = {}; $$('#fe [data-e]').forEach(el => b[el.dataset.e] = el.value); b.temp = String(b.temp).replace(',', '.'); await api('/api/v/ecrivain', b); toast('Enregistré.', true); await charge(); },
+  socle: async () => { await api('/api/v/intime', {slug, socle: $('#socle').value}); toast('Enregistré.', true); },
+  journal: async () => { const j = P.journal.map((x, i) => ({...x, texte: $(`#ji [data-i="${i}"]`).value})); await api('/api/v/intime', {slug, journal: j}); toast('Enregistré.', true); },
+};
+document.addEventListener('click', essai(async e => {
+  const p = e.target.closest('[data-p]'); if (p) { slug = p.dataset.p; return charge(); }
+  const a = e.target.closest('[data-a]'); if (a && ACT[a.dataset.a]) await ACT[a.dataset.a](a);
+}));
+addEventListener('hashchange', essai(charge));
+essai(charge)();
+</script></body></html>

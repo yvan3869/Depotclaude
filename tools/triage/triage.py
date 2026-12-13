@@ -316,6 +316,8 @@ def make_handler(t: Triage, token: str):
     hub = Hub(t.root.parent, studio.repo, studio, at)
     from social import Social
     soc = Social(t.root.parent, studio.repo, studio, at)
+    from vie import Vie
+    vie = Vie(t.root.parent, studio.repo, studio, at)
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -345,9 +347,9 @@ def make_handler(t: Triage, token: str):
             q = parse_qs(u.query)
             if not self.authed(q):
                 return self.send(403, b"forbidden", "text/plain")
-            if u.path in ("/", "/tri", "/test", "/atelier", "/hub", "/social"):
+            if u.path in ("/", "/tri", "/test", "/atelier", "/hub", "/social", "/vie"):
                 extra = {"Set-Cookie": f"t={token}; HttpOnly; SameSite=Strict; Max-Age=31536000; Path=/"} if token else None
-                page = {"/": "home.html", "/tri": "index.html", "/test": "test.html", "/atelier": "atelier.html", "/hub": "hub.html", "/social": "social.html"}[u.path]
+                page = {"/": "home.html", "/tri": "index.html", "/test": "test.html", "/atelier": "atelier.html", "/hub": "hub.html", "/social": "social.html", "/vie": "vie.html"}[u.path]
                 return self.send(200, (HERE / page).read_bytes(), "text/html; charset=utf-8", extra)
             if u.path in ("/ui.css", "/ui.js"):  # base commune des espaces : jetons, composants, icones
                 return self.send(200, (HERE / u.path[1:]).read_bytes(), ("text/css" if u.path.endswith(".css") else "text/javascript") + "; charset=utf-8")
@@ -360,6 +362,12 @@ def make_handler(t: Triage, token: str):
             if u.path.startswith("/api/h/"):
                 try:
                     res = hub.get(u.path, q)
+                except (FileNotFoundError, ValueError, KeyError, TypeError, RuntimeError) as e:
+                    return self.js({"ok": False, "error": str(e)}, 400)
+                return self.js({"ok": True, **res}) if res is not None else self.send(404, b"not found", "text/plain")
+            if u.path.startswith("/api/v/"):
+                try:
+                    res = vie.get(u.path, q)
                 except (FileNotFoundError, ValueError, KeyError, TypeError, RuntimeError) as e:
                     return self.js({"ok": False, "error": str(e)}, 400)
                 return self.js({"ok": True, **res}) if res is not None else self.send(404, b"not found", "text/plain")
@@ -447,6 +455,9 @@ def make_handler(t: Triage, token: str):
                     return self.js({"ok": True, **res}) if res is not None else self.send(404, b"not found", "text/plain")
                 if u.path.startswith("/api/h/"):
                     res = hub.post(u.path, body)
+                    return self.js({"ok": True, **res}) if res is not None else self.send(404, b"not found", "text/plain")
+                if u.path.startswith("/api/v/"):
+                    res = vie.post(u.path, body)
                     return self.js({"ok": True, **res}) if res is not None else self.send(404, b"not found", "text/plain")
                 if u.path.startswith("/api/s/"):
                     res = soc.post(u.path, body)
