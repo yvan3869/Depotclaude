@@ -407,6 +407,50 @@ class Cerveau:
             b["duree_min"] = _n(rp.get("duree_min"), 1, 600, 20)
             log(f"vie : {self.slug} {entree['date']} bon {i + 1} : ecrivain rendu ({len(r[0])} et {len(r[1])} caracteres, {len(b['cartes'])} carte(s), {'fait' if b['fait'] else 'pas fait'})")
 
+    def proposer(self, p, n=4, log=print, fichier_ecrivain=None, fichier_cartes=None):
+        """Fait proposer des cartes par l'ecrivain lui-meme (son modele, la consigne du proprietaire). Elles s'ajoutent a
+        cartes.json, eteintes : le proprietaire relit, corrige et coche celles qu'il garde. Rien n'en est affiche."""
+        e = self.ecrivain(fichier_ecrivain)
+        if not _c(e.get("modele"), 200) or not str(e.get("consigne") or "").strip():
+            raise RuntimeError("l'emplacement de l'écrivain est vide (modèle ou consigne)")
+        f, c, n = self.fiche(), self.casting(), _n(n, 1, 8, 4)
+        try:
+            socle = (self.d / "intime" / "socle.txt").read_text(encoding="utf-8")[:6000]
+        except OSError:
+            socle = ""
+        cartes = self.cartes(fichier_cartes)
+        cats = "pose, acte, tenue, situation, lieu"
+        msg = "\n".join(x for x in [
+            f"PERSONNAGE\n{_c(c.get('nom'), 60)}, {_n(c.get('age'), 21, 99, 30)} ans. {_c(c.get('accroche'), 300)}",
+            *(f"{lab} : {_c(f['socle'].get(k))}" for k, lab in SOCLE if f["socle"].get(k)),
+            *(f"{lab} : {_c(f['vie'].get(k), 400)}" for k, lab in VIE if k in ("metier", "semaine", "activite") and f["vie"].get(k)),
+            "Ses lieux : " + " ; ".join(_c(str(x).split("|")[0], 60) for x in c.get("lieux") or []) + ".",
+            ("\nSON VOLET INTIME\n" + socle) if socle.strip() else "",
+            ("\nCARTES DÉJÀ ÉCRITES (ne pas les répéter)\n" + "\n".join(f"{x.get('niveau')}|{_c(x.get('categorie'), 30)}|{str(x.get('texte') or '')[:300]}" for x in cartes[-60:])) if cartes else "",
+            f"\nTRAVAIL DEMANDÉ\nTu ne rédiges pas de scène aujourd'hui : tu prépares tes cartes pour ce personnage. Une carte est une seule idée de contenu, en une phrase courte et concrète, "
+            f"dans le ton de ta consigne. Écris {n} cartes pour chacun des niveaux 2 à {NIVEAU_MAX}, chaque niveau étant celui que ta consigne définit, en variant les catégories ({cats}).",
+            "\nFORME DE LA RÉPONSE (obligatoire) : une carte par ligne, rien d'autre, sous la forme\nniveau|catégorie|texte de la carte"] if x)
+        vus, neuf = {str(x.get("texte") or "").strip().lower() for x in cartes}, []
+        for temp in (float(e.get("temp") or 0.9), 0.6):
+            t = p.ecrire([{"id": "c", "modele": _c(e["modele"], 200), "quant": e.get("quant") or "", "max": 300 + 90 * n * (NIVEAU_MAX - 1), "temp": temp,
+                           "messages": [{"role": "system", "content": str(e["consigne"])[:12000]}, {"role": "user", "content": msg}]}]).get("c") or ""
+            for l in t.splitlines():
+                m = re.match(r"\s*[-*•]?\s*(?:niveau\s*)?(\d)\s*\|\s*([^|]{2,20}?)\s*\|\s*(.{8,600})$", l.strip(), re.I)
+                if not m or not 2 <= int(m.group(1)) <= NIVEAU_MAX or m.group(3).strip().lower() in vus:
+                    continue
+                cat = m.group(2).strip().lower()
+                vus.add(m.group(3).strip().lower())
+                neuf.append({"niveau": int(m.group(1)), "categorie": cat if cat in cats.split(", ") else "autre", "texte": m.group(3).strip(), "actif": False})
+            if len(neuf) >= n:
+                break
+        suiv = max([int(x["n"]) for x in cartes] or [0]) + 1
+        for i, x in enumerate(neuf):
+            x["n"] = suiv + i
+        if neuf:
+            self.commun.mkdir(parents=True, exist_ok=True)
+            Path(fichier_cartes or self.commun / "cartes.json").write_text(json.dumps(cartes + neuf, ensure_ascii=False, indent=1), encoding="utf-8")
+        log(f"vie : {self.slug} : {len(neuf)} carte(s) proposee(s) par l'ecrivain, a relire et a cocher (" + ", ".join(f"niveau {k} : {sum(1 for x in neuf if x['niveau'] == k)}" for k in range(2, NIVEAU_MAX + 1)) + ")")
+
     # --- fiche de vie generee -------------------------------------------------------------------------------
     def generer(self, p, log=print):
         c = self.casting()
@@ -451,6 +495,8 @@ def commande(a, cfg, log=print):
         log("vie : pensee ecrite par " + ("Claude (abonnement, sans pod)" if isinstance(c.publique(p), pl.PlumeClaude) else "le modele ouvert du pod"))
         if a.generer:
             c.generer(p, log)
+        if getattr(a, "proposer", 0):
+            c.proposer(p, a.proposer, log, a.ecrivain, a.cartes)
         for n in range(max(0, min(31, a.jours))):
             c.jour(p, (debut + timedelta(days=n)).isoformat(), log, a.ecrivain, a.cartes, a.sans_ecrivain)
     finally:

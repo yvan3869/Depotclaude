@@ -116,8 +116,9 @@ function vueCartes() {
   vue.innerHTML = `<div class="panel"><p>Une carte = une pose, un acte, une tenue ou une situation, avec vos mots. L'écrivain pioche dans les cartes du niveau du jour et les combine. Un numéro ne change jamais.</p>
     <div id="lc">${P.cartes.map(c => `<div class="carte" data-n="${c.n}"><b>${c.n}</b>${sel(c.niveau, niv, 'data-c="niveau"')}${sel(c.categorie, E.categories.map(k => [k, k]), 'data-c="categorie"')}
       <label class="c"><input type="checkbox" data-c="actif"${c.actif !== false ? ' checked' : ''}>active</label><textarea data-c="texte" rows="2">${esc(c.texte)}</textarea></div>`).join('')}</div>
-    <div class="row"><button data-a="carte">${ic('ajouter')}Nouvelle carte</button><span class="sp"></span><button class="p" data-a="cartes">${ic('valider')}Enregistrer</button></div>
-    ${aide('Pour retirer une carte : vider son texte, ou la décocher pour la garder de côté.')}</div>`;
+    <div class="row"><button data-a="carte">${ic('ajouter')}Nouvelle carte</button><button data-a="proposer"${E.en_cours || E.occupe ? ' disabled' : ''}>${ic('lancer')}Faire proposer des cartes par l'écrivain</button><span class="sp"></span><button class="p" data-a="cartes">${ic('valider')}Enregistrer</button></div>
+    ${aide('Pour retirer une carte : vider son texte, ou la décocher pour la garder de côté.')}
+    ${aide('« Faire proposer » : l\'écrivain écrit lui-même 4 cartes par niveau (2 à ' + E.niveau_max + ') pour ce personnage, d\'après votre consigne. Elles arrivent décochées, à la suite : relisez, corrigez, cochez celles que vous gardez, puis Enregistrer. Un pod de texte, environ 0,10 $, quelques minutes ; rechargez la page ensuite.')}</div>`;
 }
 function nouvelleCarte() {
   const niv = [...Array(E.niveau_max)].map((_, i) => `<option value="${i + 1}">Niveau ${i + 1}</option>`).join('');
@@ -154,6 +155,7 @@ const ACT = {
   retirer: async el => { if (!confirm('Retirer cette journée du journal ?')) return; await api('/api/v/jour', {slug, date: el.dataset.d}); await charge(); },
   fiche: async () => { await api('/api/v/fiche', {slug, fiche: lireFiche()}); toast('Enregistré.', true); await charge(); },
   carte: nouvelleCarte,
+  proposer: async () => { if (!confirm('Enregistrez d\'abord vos cartes en cours. Lancer la proposition de cartes par l\'écrivain ?')) return; await api('/api/v/lancer', {slug, proposer: 4}); toast('Lancé : rechargez la page dans quelques minutes.', true); await charge(); },
   cartes: async () => {
     const cartes = $$('#lc .carte').map(c => ({n: c.dataset.n, niveau: +$('[data-c=niveau]', c).value, categorie: $('[data-c=categorie]', c).value, actif: $('[data-c=actif]', c).checked, texte: $('[data-c=texte]', c).value}));
     await api('/api/v/cartes', {cartes}); toast('Enregistré.', true); await charge();

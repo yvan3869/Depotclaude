@@ -167,8 +167,10 @@ class Vie:
     def lancer(self, b):
         c = self._cv(b.get("slug"))
         jours = max(0, min(14, int(b.get("jours") or 0)))
-        generer = bool(b.get("generer"))
-        if not jours and not generer:
+        generer, proposer = bool(b.get("generer")), max(0, min(8, int(b.get("proposer") or 0)))
+        if proposer:
+            jours, generer = 0, False
+        if not jours and not generer and not proposer:
             raise ValueError("rien à lancer")
         debut = Date.fromisoformat(str(b.get("debut"))) if b.get("debut") else Date.today()
         if self.studio.running() or self.en_cours() or self.at.chaine_active():
@@ -179,7 +181,7 @@ class Vie:
         if jours and not generer and not (any(f["socle"].values()) and any(f["vie"].values())):
             raise ValueError("fiche de vie vide : la générer ou la remplir d'abord")
         self.commun.mkdir(parents=True, exist_ok=True)
-        cmd = [sys.executable, "-m", "pilot", "vie", c.slug, "--jours", str(jours), "--debut", debut.isoformat(), "--data", str(self.data)] + (["--generer"] if generer else [])
+        cmd = [sys.executable, "-m", "pilot", "vie", c.slug, "--jours", str(jours), "--debut", debut.isoformat(), "--data", str(self.data)] + (["--generer"] if generer else []) + (["--proposer", str(proposer)] if proposer else [])
         self.proc = self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         self.studio.poser(f"Vie de {c.casting().get('nom') or c.slug}")
         return {"lance": jours, "t": int(time.time())}

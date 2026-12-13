@@ -1666,6 +1666,7 @@ def main():
     vi.add_argument("--ecrivain", help="fichier de l'ecrivain a la place de data/vie/ecrivain.json (essais)")
     vi.add_argument("--cartes", help="fichier de cartes a la place de data/vie/cartes.json (essais)")
     vi.add_argument("--sans-ecrivain", action="store_true")
+    vi.add_argument("--proposer", type=int, default=0, help="fait proposer N cartes par niveau par l'ecrivain (ajoutees eteintes a data/vie/cartes.json)")
     vi.add_argument("--data", default=os.environ.get("DATA_DIR", str(ROOT / "server" / "data")))
     vi.set_defaults(fn=lambda a: cerveau.commande(a, load_config(a), log))
     a = ap.parse_args()
