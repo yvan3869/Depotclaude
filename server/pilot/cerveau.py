@@ -224,8 +224,8 @@ class Cerveau:
         fin = (j.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
         fete = next((_c(x.get("nom"), 80) for x in f["fetes"] if isinstance(x, dict) and x.get("jour") == jour[5:]), "")
         return {"jour": f"{JOURS[j.weekday()]} {j.day} {MOIS[j.month - 1]} {j.year}", "meteo": self.meteo(f, jour), "fete": fete,
-                "fin_mois": (fin - j).days, "imprevu": _c(r.choice(f["imprevus"]), 200) if f["imprevus"] and r.random() < 0.25 else "",
-                "etincelle": r.choice(ETINCELLES) if r.random() < 0.5 else ""}
+                "fin_mois": (fin - j).days, "imprevu": _c(r.choice(f["imprevus"]), 200) if f["imprevus"] and r.random() < 0.15 else "",
+                "etincelle": r.choice(ETINCELLES) if r.random() < 0.3 else ""}
 
     def retour(self):
         """Ce que le proprietaire a garde des dernieres series de planches : des comptes seulement."""
@@ -240,7 +240,8 @@ class Cerveau:
                 t = s.setdefault(int(m.group(1)), [0, 0])
                 t[0] += 1
                 t[1] += bool(x.get("garde"))
-        return [{"serie": k, "images": v[0], "gardees": v[1]} for k, v in sorted(s.items())[-3:]]
+        # une serie sans aucune image gardee n'est peut-etre pas encore triee : elle ne compte pas
+        return [{"serie": k, "images": v[0], "gardees": v[1]} for k, v in sorted(s.items()) if v[1]][-3:]
 
     # --- ce qu'elle a en tete -------------------------------------------------------------------------------
     def contexte(self, f, jour, monde):
@@ -261,6 +262,14 @@ class Cerveau:
             l += [f"\nHIER ({h['date']})", _c(h.get("soir", {}).get("recit"), 1400) + self._reperes(h), "Ce que ça change pour aujourd'hui : " + _c(h.get("soir", {}).get("demain"), 300)]
         l += [f"\nAUJOURD'HUI\n{monde['jour']}." + (f" Météo : {monde['meteo']}." if monde["meteo"] else "") + (f" C'est {monde['fete']}." if monde["fete"] else "")
               + f" Fin du mois dans {monde['fin_mois']} jour(s)."]
+        vide = 0
+        for x in reversed(js):
+            if x.get("bons"):
+                break
+            vide += 1
+        if vide >= 2:
+            l.append(f"Elle n'a fait aucun contenu depuis {vide} jours. Ses contenus sont son second revenu : elle sait qu'elle ne peut pas laisser traîner, "
+                     "et aujourd'hui elle en fait au moins un, même petit, même vite, à sa façon.")
         r = self.retour()
         if r:
             l.append("Ses dernières séries de photos : " + " ; ".join(f"{x['gardees']} gardée(s) sur {x['images']}" for x in r) + ".")
