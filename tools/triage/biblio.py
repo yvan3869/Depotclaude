@@ -399,6 +399,10 @@ def _sans_elle(en):
     return re.sub(r"^the ", "a ", t).strip()
 
 
+# Lumieres tirees a tour de role pour les poses du proprietaire qui n'en disent aucune : sans cela, meme lieu et meme lumiere d'une image a l'autre
+LUMIERES = ("soft morning daylight from a window", "warm bedside lamp light at night", "golden late afternoon sunlight through curtains", "overcast daylight, soft shadows",
+            "bright midday light, white walls", "dim warm evening light", "cool blue early morning light", "harsh direct flash, dark room behind her")
+LUMIERE_MOTS = re.compile(r"light|sun|lamp|night|morning|evening|candle|dark|flash|neon|shadow|dusk|dawn", re.I)
 NOMS_CALCUL = {"lieux": "Images des lieux", "tenues": "Images des tenues", "import": "Import d'images", "essayage": "Essayage", "visage": "Portraits", "corps": "Corps de référence",
                "expressions": "Expressions", "planches": "Planches", "banc": "Banc d'essai", "entrainement": "Entraînement de la LoRA"}
 
@@ -1140,7 +1144,8 @@ class Biblio:
             if habille and _couverte(habit):
                 habit += ", " + _couverte(habit)
             # avec les poses du proprietaire, pas de fond tire au sort : il contredirait le lieu que dit la ligne (essai du 13/12/2026)
-            desc = (f"{cadre}, {habit}" if poses else f"{cadre}, {fond}, {habit}") + (", nsfw" if b.get("nsfw") else "")
+            lum = "" if not poses or LUMIERE_MOTS.search(cadre) else ", " + LUMIERES[(i * 5 + serie) % len(LUMIERES)]
+            desc = (f"{cadre}{lum}, {habit}" if poses else f"{cadre}, {fond}, {habit}") + (", nsfw" if b.get("nsfw") else "")
             nom = f"c_{serie}_{i + 1:02d}"
             bb["planches"][nom + ".png"] = {"garde": False, "legende": f"{pre}{desc}"}
             t = {"sortie": nom, "seed": 5000 + 101 * serie + i, "taille": [720, 1280]}
