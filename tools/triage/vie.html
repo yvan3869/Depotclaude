@@ -160,6 +160,8 @@ function vueRefs() {
     ${aide('600 Mo au plus par vidéo (mp4, mov, webm, mkv, m4v). Sur téléphone, restez sur la page pendant l\'envoi.')}</div>
     ${E.references.map(r => `<div class="panel" data-ref="${esc(r.nom)}"><div class="row"><b>${esc(r.nom)}</b><span class="mut">${r.mo} Mo</span><span class="sp"></span>
       <button data-a="refnote">${ic('valider')}Enregistrer la note</button><button data-a="refretirer">${ic('supprimer')}Retirer</button></div>
+      <video controls playsinline preload="none" poster="/vfile/${encodeURIComponent(r.nom)}.jpg" src="/vfile/${encodeURIComponent(r.nom)}" style="display:block;max-width:100%;max-height:70vh;margin:8px 0;background:#000"></video>
+      <img loading="lazy" alt="" src="/vfile/${encodeURIComponent(r.nom)}.bande.jpg" style="display:block;max-width:100%;margin:8px 0" onerror="this.remove()">
       <textarea rows="2" placeholder="Ce que vous aimez dans cette vidéo (lu par vous seul)">${esc((P.ref_notes || {})[r.nom] || '')}</textarea></div>`).join('')}`;
 }
 const ACT = {

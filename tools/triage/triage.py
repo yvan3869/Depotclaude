@@ -382,6 +382,11 @@ def make_handler(t: Triage, token: str):
                     return self.serve_file(soc.fichier(unquote(u.path[7:])))
                 except (FileNotFoundError, ValueError):
                     return self.send(404, b"not found", "text/plain")
+            if u.path.startswith("/vfile/"):  # video de reference du proprietaire, ou image tiree d'elle
+                try:
+                    return self.serve_file(vie.ref_fichier(unquote(u.path[7:])))
+                except (FileNotFoundError, ValueError):
+                    return self.send(404, b"not found", "text/plain")
             if u.path.startswith("/afile/"):
                 try:
                     pid, _, name = unquote(u.path[7:]).partition("/")

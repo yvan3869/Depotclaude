@@ -7,9 +7,11 @@ Deux familles de routes :
 Le calcul (python -m pilot vie) tourne sur un pod a lui, supprime a la fin, annonce dans la file comme les autres.
 """
 import json
+import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from datetime import date as Date
 
@@ -117,6 +119,48 @@ class Vie:
         d = self.commun / "references"
         return [{"nom": p.name, "mo": round(p.stat().st_size / 2**20, 1)} for p in sorted(d.glob("ref_*.*")) if p.suffix[1:] in REF_EXT] if d.is_dir() else []
 
+    def ref_fichier(self, nom):
+        """Fichier d'une video de reference, ou une image tiree d'elle par ffmpeg :
+        <nom>.jpg (une image, pour l'affiche du lecteur) ou <nom>.bande.jpg (quatre images reparties sur la duree)."""
+        base, genre = nom, ""
+        for suf, g in ((".bande.jpg", "bande"), (".jpg", "affiche")):
+            if nom.endswith(suf):
+                base, genre = nom[:-len(suf)], g
+                break
+        if base not in [r["nom"] for r in self.refs()]:
+            raise FileNotFoundError(nom)
+        src = self.commun / "references" / base
+        if not genre:
+            return src
+        out = self.commun / "references" / "vignettes" / f"{base}.{genre}.jpg"
+        if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(f"{out.stem}.{os.getpid()}.{threading.get_ident()}.tmp.jpg")
+        try:
+            try:
+                d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+                                         capture_output=True, text=True, timeout=30).stdout.strip() or 0)
+            except ValueError:
+                d = 0.0
+            if genre == "affiche":
+                cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{d * 0.15:.2f}", "-i", str(src), "-frames:v", "1", "-vf", "scale=-2:640", "-q:v", "4", str(tmp)]
+            else:
+                cmd = ["ffmpeg", "-v", "error", "-y"]
+                for k in (0.1, 0.35, 0.6, 0.85):
+                    cmd += ["-ss", f"{d * k:.2f}", "-i", str(src)]
+                cmd += ["-filter_complex", "".join(f"[{i}:v]scale=-2:320[v{i}];" for i in range(4)) + "[v0][v1][v2][v3]hstack=inputs=4",
+                        "-frames:v", "1", "-q:v", "5", str(tmp)]
+            subprocess.run(cmd, capture_output=True, timeout=90)
+            if not tmp.exists() or not tmp.stat().st_size:
+                raise FileNotFoundError(nom)
+            tmp.replace(out)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise FileNotFoundError(nom) from e
+        finally:
+            tmp.unlink(missing_ok=True)
+        return out
+
     def depot(self, q, flux, n):
         """Depot d'une video de reference : le corps de la requete est le fichier. Elle recoit un nom neutre (ref_NNN)."""
         ext = str((q.get("ext") or [""])[0]).lower().lstrip(".")
@@ -149,6 +193,8 @@ class Vie:
         notes = self._lire("references/notes.json", {})
         if b.get("retirer"):
             (self.commun / "references" / nom).unlink(missing_ok=True)
+            for g in ("affiche", "bande"):
+                (self.commun / "references" / "vignettes" / f"{nom}.{g}.jpg").unlink(missing_ok=True)
             notes.pop(nom, None)
         else:
             notes[nom] = str(b.get("note") or "")[:2000]
