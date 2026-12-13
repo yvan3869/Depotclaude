@@ -1039,3 +1039,6 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Vie, onglet References : depot de videos modeles sous un nom neutre, notes privees, lecteur et vignettes (ffmpeg). Trois videos deposees ; mesures seules (duree, plans, mouvement, lumiere, son), sans ouverture.
 - Devis de la LoRA complete de Luz sur 322 images : 10 passages 105 min et 1,68 $ ; 30 passages 296 min et 4,71 $. Lancement : le proprietaire.
 - Depense du jour au dernier releve : 2,13 $ sur 20.
+- Cadrage des videos de reference : 8 images par video, 16 questions fermees au modele de vision du controleur (Qwen2.5-VL, deja sur le volume), script d'essai hors depot. 9 min, 0,11 $. Resultat utilisable pour les traits nets (interieur, jamais en pied, jamais en selfie), contradictoire sur l'angle de camera. Mesures dans `data/vie/references/mesures_cadrage.json`.
+- Garde-robe de Luz : huit tenues des series 114 a 122 ajoutees a sa fiche a la demande du proprietaire (16 lignes).
+- Depense du jour : 2,24 $ sur 20.
