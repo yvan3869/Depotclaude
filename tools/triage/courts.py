@@ -133,6 +133,21 @@ class Courts:
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}\.(png|mp4)", nom):
             raise ValueError("nom invalide")
         p = self._dir(cid) / "media" / nom
+        if nom == "planche.jpg" and not p.is_file():  # le deroule de la sequence en douze images, pour l'agent (il lit des images, pas des videos)
+            src = next((x for x in (p.with_name("sequence.mp4"), *sorted(p.parent.glob("*.mp4"))) if x.is_file()), None)
+            if src:
+                try:
+                    d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(src)],
+                                             capture_output=True, text=True, timeout=30).stdout.strip() or 0)
+                    cmd = ["ffmpeg", "-v", "error", "-y"]
+                    for i in range(12):
+                        cmd += ["-ss", f"{d * (i + 0.5) / 12:.2f}", "-i", str(src)]
+                    cmd += ["-filter_complex", "".join(f"[{i}:v]scale=-2:480[v{i}];" for i in range(12))
+                            + "".join(f"[v{4 * r}][v{4 * r + 1}][v{4 * r + 2}][v{4 * r + 3}]hstack=inputs=4[r{r}];" for r in range(3)) + "[r0][r1][r2]vstack=inputs=3",
+                            "-frames:v", "1", "-q:v", "5", str(p)]
+                    subprocess.run(cmd, capture_output=True, timeout=120)
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    pass
         if not p.is_file():
             raise FileNotFoundError(nom)
         return p

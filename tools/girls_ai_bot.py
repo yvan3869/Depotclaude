@@ -155,6 +155,14 @@ def c_courts(a):
             for n in [c["depart"], *c["clips_faits"], c["sequence"]]:
                 if n:
                     print(f"  {base}/media/{n}")
+            if c["clips_faits"]:
+                e = _env()
+                try:
+                    urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                        f"http://{e.get('TS_IP') or '127.0.0.1'}:8790/cfile/{c['id']}/planche.jpg?t={e.get('TRIAGE_TOKEN', '')}", timeout=150).read()
+                    print(f"  deroule en douze images (dans l'ordre, quatre par rangee) : {base}/media/planche.jpg")
+                except OSError:
+                    pass
             print(f"  fiche et avis du proprietaire : {base}/fiche.json")
             for l in c["suivi"] if c["etat"] != "terminé" else []:
                 print(f"  journal : {l}")

@@ -497,7 +497,7 @@ La fiche est un fichier JSON :
   `force` (facultatif) : force de la LoRA du personnage, sinon celle adoptee.
 - Petite taille seulement (480 x 832) depuis la telecommande ; la grande taille se lance dans la page.
 - Un calcul deja en cours : le lancement est refuse (« un calcul est deja en cours ») ; attendre, verifier par `etat`, relancer.
-- Apres coup : `courts <id>` donne les chemins. L'agent regarde l'image et les clips, lit dans `fiche.json` la note (1 a 5),
+- Apres coup : `courts <id>` donne les chemins, dont le deroule de la sequence en douze images (pour juger le mouvement image par image). L'agent regarde l'image et les clips, lit dans `fiche.json` la note (1 a 5),
   « garde » et l'avis du proprietaire, et s'en sert pour la fiche suivante. Il ne note pas a sa place.
 - **Videos modeles** (`refs`) : elles servent a comprendre une mise en scene (cadrage, rythme, position, lumiere). Elles ne
   servent jamais a reproduire le visage ou le corps d'une personne reelle, et aucune de leurs images n'entre dans une
