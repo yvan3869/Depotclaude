@@ -139,7 +139,7 @@ def c_court(a):
         sys.exit(f"REFUS : fiche illisible ({type(x).__name__}) : un fichier JSON, voir docs/agents.md")
     if not isinstance(b, dict):
         sys.exit("REFUS : la fiche est un objet JSON")
-    b = {k: b.get(k) for k in ("personnage", "titre", "image", "clips", "loras", "adultes", "force", "seed")} | {"par": a.de, "hd": False}
+    b = {k: b.get(k) for k in ("personnage", "libre", "titre", "image", "clips", "loras", "adultes", "force", "seed")} | {"par": a.de, "hd": False}
     r = appel("/api/c/lancer", b)
     print(f"court {r['id']} lance : {r['clips']} clip(s). Compter 5 a 10 minutes.")
     print(f"suivre : python3 tools/girls_ai_bot.py courts {r['id']}")

@@ -27,8 +27,8 @@ function carte(c) {
       <span class="mut">${esc(c.id)} · ${esc(c.personnage)} · ${esc(c.date)} · par ${c.par === 'bot' ? 'votre bot' : 'vous'}${c.usd ? ' · ' + String(c.usd).replace('.', ',') + ' $' : ''}</span></div>
     ${c.sequence ? `<video controls playsinline loop preload="metadata" ${c.depart ? `poster="${f(c.depart)}"` : ''} src="${f(c.sequence)}"></video>` : c.depart ? `<img class="vimg" alt="" src="${f(c.depart)}">` : ''}
     ${c.etat !== 'terminé' && c.suivi.length ? `<pre>${esc(c.suivi.join('\n'))}</pre>` : ''}
-    <details class="pli"><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
-      <div class="row" style="margin-top:6px"><button class="s" data-a="reprendre">${ic('copier')}Reprendre cette fiche</button></div></details>
+    <details class="pli"><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">${c.libre ? `Personnage libre : ${esc(c.libre.age)} ans, ${esc(c.libre.description)}\n` : ''}Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
+      <div class="row" style="margin-top:6px">${c.libre ? '' : `<button class="s" data-a="reprendre">${ic('copier')}Reprendre cette fiche</button>`}</div></details>
     ${c.etat === 'terminé' ? `<div class="row etoiles" style="margin-top:6px">${[1, 2, 3, 4, 5].map(n => `<button class="s${c.note === n ? ' on' : ''}" data-a="note" data-n="${n}">${n}</button>`).join('')}
       <button class="s${c.garde ? ' p' : ''}" data-a="garde">${ic('valider')}${c.garde ? 'Gardée' : 'Garder'}</button></div>
       <label>Votre avis (lu par votre bot)<textarea data-avis rows="2">${esc(c.avis)}</textarea></label>

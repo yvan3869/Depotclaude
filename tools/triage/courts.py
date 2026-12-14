@@ -41,7 +41,19 @@ class Courts:
     # --- lancer -------------------------------------------------------------------------------------------------
     def lancer(self, b):
         """Fiche : {personnage, titre, image, clips: [mouvement, ...], loras: ["nom:force", ...], adultes, hd, force, par}."""
-        p = self.at.perso(_c(b.get("personnage"), 40))
+        libre = b.get("libre") if isinstance(b.get("libre"), dict) else None
+        if libre:  # personnage d'un jour, hors casting : invente, adulte, decrit par la fiche ; pas de LoRA, il change d'un court a l'autre
+            try:
+                age = int(libre.get("age") or 0)
+            except (TypeError, ValueError):
+                age = 0
+            desc = _c(libre.get("description"), 500).strip(" ,.")
+            if not 21 <= age <= 70 or not desc:
+                raise ValueError("personnage libre : « age » (21 ans au moins) et « description » (son physique, en anglais) sont obligatoires")
+            nom = re.sub(r"[^a-z0-9_]", "", _c(libre.get("nom"), 30).lower()) or "libre"
+            p = {"slug": f"libre_{nom}", "nom": nom}
+        else:
+            p = self.at.perso(_c(b.get("personnage"), 40))
         image = _c(b.get("image"), 900).strip(" ,.")
         clips = [x for x in (_c(y, 400) for y in b.get("clips") or []) if x][:CLIPS_MAX]
         if not image or not clips:
@@ -59,8 +71,9 @@ class Courts:
             d = self.d / cid
             (d / "media").mkdir(parents=True)
         lp = [({"name": n, "strength": float(f)} if f else n) for n, _, f in (x.partition(":") for x in loras)]
-        char = self.at.char_override(p)
-        if b.get("force"):
+        char = ({"name": p["nom"], "zimage_prefix": f"a {age} year old adult {'man' if libre.get('genre') == 'homme' else 'woman'}, {desc}, ",
+                 "lora_still_zimage": "", "lora_still_zimage_strength": 1.0, "zimage_tattoos": "", "zimage_body": ""} if libre else self.at.char_override(p))
+        if b.get("force") and not libre:
             char["lora_still_zimage_strength"] = max(0.5, min(float(b["force"]), 2.0))
         shots = []
         for i, m in enumerate(clips):
@@ -75,7 +88,7 @@ class Courts:
                             "grain": True, "same_seed": True, "loras": []},
                "shots": shots}
         (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
-        self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "titre": _c(b.get("titre"), 80),
+        self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
                          "image": image, "clips": clips, "loras": loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")]
@@ -112,7 +125,7 @@ class Courts:
             except (OSError, ValueError):
                 continue
             if not textes:  # telecommande et assistant : faits neutres, aucun texte de la fiche
-                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde")} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
+                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
             out.append(f | self._etat(d, f))
         return out
 

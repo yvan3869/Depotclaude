@@ -491,6 +491,11 @@ La fiche est un fichier JSON :
 
 - `image` (anglais, 900 caracteres au plus) : le cadrage, la pose, le lieu, la lumiere, ce qu'elle porte ou non. Ne pas redire
   son physique : la fiche du personnage le porte. `adultes: true` ajoute `nsfw`.
+- **Personnage libre** (hors casting), a la place de `personnage` : `"libre": {"nom": "mila", "age": 27, "description": "long
+  wavy auburn hair, green eyes, freckles, slim build"}` (`"genre": "homme"` pour un homme). Un personnage d'un jour : invente,
+  adulte (`age` de 21 ans au moins, obligatoire), jamais une personne reelle ni son nom, jamais « ressemble a <quelqu'un> ».
+  Il n'a pas de LoRA : il tient dans un court (les clips partent de son image), mais change d'un court a l'autre meme avec
+  la meme description. Pour le garder : en faire une fiche de casting.
 - `clips` : un a trois mouvements (anglais, une phrase commencant par « She », un seul geste lent par clip). Le clip 2 repart
   de la derniere image du clip 1, le 3 de celle du 2 : la derive s'accumule, trois est le maximum.
 - `loras` : quatre au plus, image et clip melanges (le studio trie), noms lus par `loras` et `loras --video`.
