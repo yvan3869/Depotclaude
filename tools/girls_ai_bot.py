@@ -38,7 +38,8 @@ def appel(chemin, data=None, file_ok=False):
     req = urllib.request.Request(f"http://{e.get('TS_IP') or '127.0.0.1'}:8790{chemin}{sep}t={e.get('TRIAGE_TOKEN', '')}",
                                  data=json.dumps(data).encode() if data is not None else None, headers={"Content-Type": "application/json"})
     try:
-        return json.loads(urllib.request.urlopen(req, timeout=60).read())
+        # appel direct, sans passer par un relais (proxy) de l'environnement : le studio est sur ce serveur
+        return json.loads(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=60).read())
     except urllib.error.HTTPError as x:  # le message du studio, jamais l'adresse (elle porte la cle)
         try:
             msg = json.loads(x.read()).get("error") or f"refus {x.code}"
