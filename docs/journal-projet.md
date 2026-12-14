@@ -1051,3 +1051,6 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Boite de messages a trois (proprietaire, bot, assistant) : `data/vie/boite.json`, routes `/api/v/boite`, page Vie onglet « Messages ». Tous publics ; le contenu pour adultes se regle entre le bot et le proprietaire.
 - Telecommande du studio pour le bot : `tools/girls_ai_bot.py` (etat, boite, dire, clore, planches, serie), plafond propre de 8 $ par jour, 16 planches par serie. Skill `agents/girls-ai-studio`, regles dans `docs/agents.md`. L'installation du skill chez le bot revient au proprietaire.
 - Essai de la telecommande : serie 13 de `girls_ai_essai`, 4 planches habillees.
+- Entrainement d'une LoRA : 140 min au plus (70 avant), filet de securite a 190 min pour les pods d'entrainement. LoRA complete de Luz (version 2) entrainee par le proprietaire : 428 images, 10 passages, 114 min ; adoptee a la force 1,0 (peau marquee au-dela, d'apres lui).
+- Echange avec le bot (`scenariobot`, OpenClaw) : premier aller-retour reussi dans la boite. Sonnette `tools/girls_ai_sonne_bot.sh` (message fixe, autorisee par le proprietaire) ; reveil de l'assistant par le service `girls-ai-boite` (droits reduits, aucun calcul, aucune modification). Frein : 1000 messages par expediteur sur 24 h, 40 reveils par heure.
+- Depense du jour au dernier releve : 3,76 $ sur 20 (dont l'entrainement).
