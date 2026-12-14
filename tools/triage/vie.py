@@ -32,6 +32,43 @@ class Vie:
         srv = str(repo / "server")
         if srv not in sys.path:
             sys.path.insert(0, srv)
+        threading.Thread(target=self._veille_mesures, daemon=True).start()
+
+    # --- mesures des videos de reference : lancees toutes seules apres un depot ------------------------------------
+    def _veille_mesures(self):
+        """Quand des videos de reference n'ont pas leurs mesures, que le dernier depot date de quatre minutes et que rien ne
+        tourne : lance `pilot.refs` (ffmpeg, puis cadrage par le modele de vision sur un pod loue le temps du lot, environ
+        0,10 $). Deux essais par video au plus. A la fin, un mot dans la boite pour l'agent."""
+        d, en_cours = self.commun / "references", None
+        while True:
+            time.sleep(60)
+            try:
+                if en_cours:
+                    if en_cours[0].poll() is None:
+                        continue
+                    faites = [n for n in en_cours[1] if n in self._lire("references/mesures_cadrage.json", {})]
+                    en_cours = None
+                    if faites:
+                        self.boite_dire({"de": "assistant", "pour": "bot", "sujet": "Videos modeles mesurees (message automatique)",
+                                         "texte": f"{len(faites)} nouvelle(s) video(s) modele(s) mesuree(s) : {', '.join(faites)}. Commande refs pour les chemins, le deroule en images et les mesures."})
+                    continue
+                refs = [r["nom"] for r in self.refs()]
+                cad, essais = self._lire("references/mesures_cadrage.json", {}), self._lire("references/mesures_essais.json", {})
+                manque = [n for n in refs if n not in cad and essais.get(n, 0) < 2]
+                if not manque or self.studio.running() or not self.studio.can_run():
+                    continue
+                if max(p.stat().st_mtime for p in d.iterdir() if p.name.startswith(("ref_", "envoi_"))) > time.time() - 240:
+                    continue  # un depot est peut-etre encore en cours : attendre que le proprietaire ait fini
+                for n in manque:
+                    essais[n] = essais.get(n, 0) + 1
+                self._ecrire("references/mesures_essais.json", essais)
+                proc = subprocess.Popen([sys.executable, "-m", "pilot.refs", "--data", str(self.data)], cwd=str(self.repo / "server"),
+                                        stdout=open(self.commun / "mesures.log", "w"), stderr=subprocess.STDOUT)
+                self.studio.proc = proc
+                self.studio.poser("Mesures des vidéos modèles")
+                en_cours = (proc, manque)
+            except Exception:  # la veille ne doit jamais tomber
+                en_cours = None
 
     def _cv(self, slug):
         from pilot import cerveau

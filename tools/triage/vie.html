@@ -182,7 +182,7 @@ vue.addEventListener('click', async ev => {
 function vueRefs() {
   const tot = E.references.reduce((s, r) => s + r.mo, 0);
   vue.innerHTML = `<div class="panel"><h2>Vidéos de référence <small>${E.references.length} vidéo(s), ${Math.round(tot)} Mo</small></h2>
-    <p>Déposez ici les vidéos qui vous servent de modèle. Elles restent sur ce serveur, sous un nom neutre. L'assistant ne les ouvre pas : une analyse automatique n'en tirera que des mesures (durée, nombre et durée des plans, cadrage, mouvement, lumière, son).</p>
+    <p>Déposez ici les vidéos qui vous servent de modèle. Elles restent sur ce serveur, sous un nom neutre. L'assistant ne les ouvre pas : une analyse automatique n'en tirera que des mesures (durée, nombre et durée des plans, cadrage, mouvement, lumière, son). Les mesures se lancent toutes seules quelques minutes après votre dernier dépôt (environ 0,10 $ par lot), quand aucun calcul ne tourne ; votre bot est prévenu quand elles sont prêtes.</p>
     <div class="row"><input type="file" id="reff" accept="video/*" multiple><button class="p" data-a="deposer">${ic('ajouter')}Déposer</button><span class="mut" id="refp"></span></div>
     ${aide('600 Mo au plus par vidéo (mp4, mov, webm, mkv, m4v). Sur téléphone, restez sur la page pendant l\'envoi.')}</div>
     ${E.references.map(r => `<div class="panel" data-ref="${esc(r.nom)}"><div class="row"><b>${esc(r.nom)}</b><span class="mut">${r.mo} Mo</span><span class="sp"></span>
