@@ -11,6 +11,7 @@
     python3 tools/girls_ai_bot.py serie luz [numero]        # images d'une serie (chemins) et choix du proprietaire
     python3 tools/girls_ai_bot.py court fiche.json          # lancer une petite sequence (image + 1 a 3 clips)
     python3 tools/girls_ai_bot.py courts [id]               # sequences faites : etat, chemins des fichiers, note du proprietaire
+    python3 tools/girls_ai_bot.py personnages               # personnages du studio (nom court a ecrire dans une fiche)
     python3 tools/girls_ai_bot.py refs                      # videos modeles du proprietaire : chemins et mesures
 
 Regles : docs/agents.md, section « Telecommande et boite de messages ». La cle d'acces est lue dans server/.env et n'est jamais affichee."""
@@ -161,6 +162,13 @@ def c_courts(a):
         print("aucune sequence")
 
 
+def c_personnages(a):
+    L = appel("/api/c/etat")["personnages"]
+    print(f"{len(L)} personnage(s). Ne travailler que sur ceux que le proprietaire designe :")
+    for p in L:
+        print(f"  {p['slug']}  # {p['nom']}")
+
+
 def c_refs(a):
     d = RACINE / "server/data/vie/references"
     L = sorted(x for x in d.glob("ref_*") if x.is_file()) if d.is_dir() else []
@@ -205,6 +213,7 @@ def main():
     x = s.add_parser("court"); x.add_argument("fiche"); x.add_argument("--de", default="bot", choices=["bot", "assistant"]); x.set_defaults(f=c_court)
     x = s.add_parser("courts"); x.add_argument("id", nargs="?"); x.set_defaults(f=c_courts)
     s.add_parser("refs").set_defaults(f=c_refs)
+    s.add_parser("personnages").set_defaults(f=c_personnages)
     x = s.add_parser("serie"); x.add_argument("slug"); x.add_argument("numero", nargs="?", type=int); x.set_defaults(f=c_serie)
     a = p.parse_args()
     a.f(a)

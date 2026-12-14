@@ -480,6 +480,7 @@ trois clips de 5 s qui se suivent sans coupe. Page « Courts » pour le propriet
     python3 tools/girls_ai_bot.py courts            # les 15 dernieres : etat, note du proprietaire
     python3 tools/girls_ai_bot.py courts k0003      # une sequence : chemins de l'image, des clips, de la sequence, de la fiche
     python3 tools/girls_ai_bot.py refs              # videos modeles du proprietaire et mesures de l'assistant
+    python3 tools/girls_ai_bot.py personnages       # personnages du studio ; ne travailler que sur ceux que le proprietaire designe
 
 La fiche est un fichier JSON :
 
