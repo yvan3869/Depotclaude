@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-CLIPS_MAX, LORAS_MAX = 3, 4
+CLIPS_MAX, LORAS_MAX, EPREUVES_MAX = 3, 4, 8
 
 
 def _c(x, n):
@@ -41,6 +41,21 @@ class Courts:
     # --- lancer -------------------------------------------------------------------------------------------------
     def lancer(self, b):
         """Fiche : {personnage, titre, image, clips: [mouvement, ...], loras: ["nom:force", ...], adultes, hd, force, par}."""
+        src = None
+        if b.get("depart"):  # animer une epreuve : "k0007/2" = la deuxieme image du court k0007 ; personnage et image viennent de sa fiche
+            m = re.fullmatch(r"(k\d{4})/(\d)", _c(b.get("depart"), 12))
+            if not m:
+                raise ValueError("« depart » : identifiant des épreuves, une barre, numéro de l'image (exemple : k0007/2)")
+            fs = self._lire(self._dir(m.group(1)))
+            src = Path("courts") / m.group(1) / "media" / f"{m.group(1)}_e{m.group(2)}.png"
+            if not fs.get("epreuves") or not (self.d.parent / src).is_file():
+                raise ValueError(f"« depart » : l'épreuve {m.group(0)} n'existe pas")
+            b = {**b, "personnage": fs.get("personnage"), "libre": fs.get("libre"), "image": fs.get("image"), "adultes": fs.get("adultes"),
+                 "force": fs.get("force"), "epreuves": 0}
+        try:
+            n_ep = max(0, min(int(b.get("epreuves") or 0), EPREUVES_MAX))
+        except (TypeError, ValueError):
+            n_ep = 0
         libre = b.get("libre") if isinstance(b.get("libre"), dict) else None
         if libre:  # personnage d'un jour, hors casting : invente, adulte, decrit par la fiche ; pas de LoRA, il change d'un court a l'autre
             try:
@@ -56,8 +71,10 @@ class Courts:
             p = self.at.perso(_c(b.get("personnage"), 40))
         image = _c(b.get("image"), 900).strip(" ,.")
         clips = [x for x in (_c(y, 400) for y in b.get("clips") or []) if x][:CLIPS_MAX]
-        if not image or not clips:
-            raise ValueError("il faut une description d'image (« image ») et au moins un mouvement (« clips »)")
+        if n_ep:
+            clips = []
+        if not image or not (clips or n_ep):
+            raise ValueError("il faut une description d'image (« image ») et au moins un mouvement (« clips »), ou un nombre d'« epreuves »")
         loras = [x for x in (_c(y, 80) for y in b.get("loras") or []) if re.fullmatch(r"[a-z0-9_]+(:\d(\.\d+)?)?", x)][:LORAS_MAX]
         if len(loras) != len([y for y in b.get("loras") or [] if str(y).strip()][:LORAS_MAX]):
             raise ValueError("LoRA : « nom_court » ou « nom_court:force » (exemple : ma_lora:0.6), quatre au plus")
@@ -75,9 +92,12 @@ class Courts:
                  "lora_still_zimage": "", "lora_still_zimage_strength": 1.0, "zimage_tattoos": "", "zimage_body": ""} if libre else self.at.char_override(p))
         if b.get("force") and not libre:
             char["lora_still_zimage_strength"] = max(0.5, min(float(b["force"]), 2.0))
-        shots = []
+        shots = [{"name": f"e{i + 1}", "still": image + (", nsfw" if b.get("adultes") else ""), "loras": lp, "same_seed": True,
+                  "seed": (int(b.get("seed") or int(time.time()) % 100000) + 7919 * i) % 1000000} for i in range(n_ep)]
         for i, m in enumerate(clips):
             sh = {"name": f"c{i + 1}", "motion": m, "loras": lp, "seed": int(b.get("seed") or int(time.time()) % 100000)}
+            if i == 0 and src:
+                sh["image"] = str(src)
             if i == 0:
                 sh["still"] = image + (", nsfw" if b.get("adultes") else "")
             else:
@@ -89,12 +109,12 @@ class Courts:
                "shots": shots}
         (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
         self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
-                         "image": image, "clips": clips, "loras": loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 12) if src else "", "loras": loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
-        cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")]
+        cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
         self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(d / "log.txt", "w"), stderr=subprocess.STDOUT)
         self.studio.poser(f"Court {cid}")
-        return {"id": cid, "clips": len(clips)}
+        return {"id": cid, "clips": len(clips), "epreuves": n_ep}
 
     # --- lire ---------------------------------------------------------------------------------------------------
     def _etat(self, d, f):
@@ -112,7 +132,8 @@ class Courts:
             except (OSError, subprocess.SubprocessError):
                 (d / "media" / "sequence.mp4").unlink(missing_ok=True)
         m = re.search(r'"cost_usd": ([0-9.]+)', log)
-        return {"etat": "terminé" if fini and vid else "échec" if fini or "ARRET" in log else "en cours" if self.studio.running() else "interrompu",
+        ep = [x.name for x in sorted((d / "media").glob("*_e[0-9].png"))] if f.get("epreuves") else []
+        return {"images": ep, "etat": "terminé" if fini and (vid or ep) else "échec" if fini or "ARRET" in log else "en cours" if self.studio.running() else "interrompu",
                 "depart": next((x.name for x in sorted((d / "media").glob("*.png"))), ""), "clips_faits": vid,
                 "sequence": "sequence.mp4" if (d / "media" / "sequence.mp4").exists() else (vid[0] if len(vid) == 1 else ""),
                 "usd": float(m.group(1)) if m else 0, "suivi": [l[:160] for l in log.strip().splitlines()[-3:] if "token" not in l.lower()]}
@@ -125,7 +146,7 @@ class Courts:
             except (OSError, ValueError):
                 continue
             if not textes:  # telecommande et assistant : faits neutres, aucun texte de la fiche
-                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
+                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde", "epreuves", "depart_de")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
             out.append(f | self._etat(d, f))
         return out
 
@@ -169,7 +190,7 @@ class Courts:
     def get(self, path, q):
         if path == "/api/c/etat":
             ps = [{"slug": k, "nom": v.get("nom") or k} for k, v in self.at.persos().items()]
-            return {"courts": self.liste(), "personnages": ps, "occupe": self.studio.running(), "can_run": self.studio.can_run(), "clips_max": CLIPS_MAX}
+            return {"courts": self.liste(), "personnages": ps, "occupe": self.studio.running(), "can_run": self.studio.can_run(), "clips_max": CLIPS_MAX, "epreuves_max": EPREUVES_MAX}
         if path == "/api/c/faits":
             return {"courts": self.liste(textes=False), "occupe": self.studio.running()}
         return None

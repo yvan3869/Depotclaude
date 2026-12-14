@@ -139,20 +139,28 @@ def c_court(a):
         sys.exit(f"REFUS : fiche illisible ({type(x).__name__}) : un fichier JSON, voir docs/agents.md")
     if not isinstance(b, dict):
         sys.exit("REFUS : la fiche est un objet JSON")
-    b = {k: b.get(k) for k in ("personnage", "libre", "titre", "image", "clips", "loras", "adultes", "force", "seed")} | {"par": a.de, "hd": False}
+    b = {k: b.get(k) for k in ("personnage", "libre", "titre", "image", "clips", "loras", "adultes", "force", "seed", "epreuves", "depart")} | {"par": a.de, "hd": False}
     r = appel("/api/c/lancer", b)
-    print(f"court {r['id']} lance : {r['clips']} clip(s). Compter 5 a 10 minutes.")
+    if r.get("epreuves"):
+        print(f"epreuves {r['id']} lancees : {r['epreuves']} image(s), sans video. Compter 3 a 5 minutes.")
+        print(f"ensuite, pour animer la numero N : une fiche avec \"depart\": \"{r['id']}/N\" et ses \"clips\"")
+    else:
+        print(f"court {r['id']} lance : {r['clips']} clip(s). Compter 5 a 10 minutes.")
     print(f"suivre : python3 tools/girls_ai_bot.py courts {r['id']}")
 
 
 def c_courts(a):
     L = appel("/api/c/faits")["courts"]
     for c in [x for x in L if not a.id or x["id"] == a.id][: 1 if a.id else 15]:
-        print(f"{c['id']} | {c['personnage']} | {c['date']} | par {c['par']} | {c['etat']} | {c['clips']} clip(s) demandes, {len(c['clips_faits'])} faits"
+        quoi = (f"epreuves : {c['epreuves']} image(s) demandees, {len(c['images'])} faites" if c.get("epreuves")
+                else f"{c['clips']} clip(s) demandes, {len(c['clips_faits'])} faits" + (f", depart : epreuve {c['depart_de']}" if c.get("depart_de") else ""))
+        print(f"{c['id']} | {c['personnage']} | {c['date']} | par {c['par']} | {c['etat']} | {quoi}"
               f" | note du proprietaire : {c['note'] or '-'}{' | gardee' if c['garde'] else ''}{' | ' + format(c['usd'], '.2f') + ' $' if c['usd'] else ''}")
         if a.id:
             base = f"{RACINE}/server/data/courts/{c['id']}"
-            for n in [c["depart"], *c["clips_faits"], c["sequence"]]:
+            for i, n in enumerate(c["images"]):
+                print(f"  epreuve {n[-5]} (pour l'animer : \"depart\": \"{c['id']}/{n[-5]}\") : {base}/media/{n}")
+            for n in [] if c["images"] else [c["depart"], *c["clips_faits"], c["sequence"]]:
                 if n:
                     print(f"  {base}/media/{n}")
             if c["clips_faits"]:

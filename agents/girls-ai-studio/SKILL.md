@@ -73,6 +73,11 @@ la boîte, en faits neutres : c'est lui qui corrige l'outil.
     python3 tools/girls_ai_bot.py court server/jobs/atelier/court_<nom>.json
     python3 tools/girls_ai_bot.py courts <id>         # chemins des fichiers, note et avis du propriétaire
 
+**Épreuves d'abord.** Avant de payer un clip, sors des images de départ et choisis : une fiche avec `"epreuves": 4` et sans
+`clips` (mêmes champs sinon), puis `courts <id>` pour les chemins. Regarde-les, donne ton avis au propriétaire, et anime
+celle qui est retenue avec une fiche `{"depart": "<id>/<numéro>", "clips": [...], "loras": [...]}`. Le détail est dans
+`docs/agents.md`, section Courts. Pas besoin de fiche de casting pour cela.
+
 C'est le terrain d'essai : tu discutes l'idée avec le propriétaire, tu écris la fiche (personnage, image de départ, un à
 trois mouvements, LoRA), tu lances, tu regardes le résultat, tu lis sa note et son avis, tu recommences mieux. Les vidéos
 modèles montrent une mise en scène à comprendre, jamais une personne réelle à reproduire. Un défaut technique qui revient
@@ -83,6 +88,6 @@ modèles montrent une mise en scène à comprendre, jamais une personne réelle 
 - Dépense : la télécommande refuse de lancer quand la dépense du jour atteint son plafond. Ne pas contourner ; demander
   au propriétaire.
 - 16 planches par série au plus, 24 lignes de poses au plus.
-- Courts : trois clips au plus, petite taille, un lancement à la fois.
+- Courts : trois clips au plus, huit épreuves au plus, petite taille, un lancement à la fois.
 - Pas d'entraînement, pas de suppression, pas de publication, rien dans `server/data/`.
 - Un « REFUS : … » de la télécommande se lit et se rapporte tel quel ; il ne se contourne pas.

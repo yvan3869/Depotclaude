@@ -500,6 +500,17 @@ La fiche est un fichier JSON :
   de fiction connu (jeu, film, serie, dessin anime), nomme en toutes lettres dans `image` (« cosplay of ... »). Deux bornes :
   c'est une adulte en costume, qui garde un corps et un visage d'adulte, quel que soit l'age ou l'allure du personnage imite ;
   et c'est le personnage de fiction qui est imite, jamais l'actrice ou l'acteur reel qui l'a joue.
+- **Epreuves avant la video** (conseille des que l'image de depart compte : pose precise, cosplay, personnage libre). Une
+  fiche avec `"epreuves": 4` (8 au plus) et sans `clips` fabrique seulement des images de depart, toutes d'apres la meme
+  description, chacune avec un tirage different : quelques centimes, 3 a 5 minutes, aucun clip. `courts <id>` donne le chemin
+  de chaque epreuve et son numero. L'agent les regarde, en parle au proprietaire (qui les voit dans la page Courts, bouton
+  « Animer » sous chacune), puis anime celle qui est choisie avec une seconde fiche : `{"depart": "k0007/2", "titre": "...",
+  "clips": ["She ..."], "loras": ["nom_video:0.8"]}`. Avec `depart`, le personnage, l'image et `adultes` viennent de la fiche
+  des epreuves (ne pas les redire) ; le clip 1 part de l'epreuve telle quelle, sans nouveau tirage. Aucune epreuve ne convient :
+  corriger `image` et refaire des epreuves, plutot que lancer un clip sur une image moyenne (le clip coute dix fois plus).
+  Pas besoin de fiche de casting ni de planches pour cela : les epreuves marchent pour un personnage du casting comme pour
+  un personnage libre. Dans les epreuves, seules les LoRA d'image de `loras` agissent ; les LoRA de clip se mettent dans
+  la fiche qui anime.
 - `clips` : un a trois mouvements (anglais, une phrase commencant par « She », un seul geste lent par clip). Le clip 2 repart
   de la derniere image du clip 1, le 3 de celle du 2 : la derive s'accumule, trois est le maximum.
 - `loras` : quatre au plus, image et clip melanges (le studio trie), noms lus par `loras` et `loras --video`.
