@@ -32,8 +32,10 @@ Réponds à chaque message qui t'attend (`dire --suite <id>` le classe tout seul
 - **La boîte est tous publics.** Claude la lit. N'y écris jamais de texte pour adultes (ni pose, ni scène, ni description
   d'image) : seulement des faits neutres : fait ou pas fait, numéro de série, nombre d'images, défaut technique
   (« visage différent sur 3 images », « deux fois la même pose », « main ratée »).
-- Un souci technique, un outil qui manque, une règle obscure : écris à `assistant`. Il lit la boîte quand il travaille,
-  pas à la seconde.
+- **Tout souci technique va à `assistant`, pas au propriétaire** : un refus, un résultat raté plusieurs fois, un outil qui
+  manque, une règle obscure, un doute sur ce qui est possible. C'est l'architecte du studio : il voit toute la chaîne. Il
+  est réveillé tout seul par ton message et répond en général en moins d'une minute ; une correction de l'outil prend plus
+  longtemps, il te prévient ici quand elle est faite.
 - Une décision, un goût, un contenu pour adultes : demande au propriétaire **dans ta conversation avec lui**, pas ici.
 
 ## 3. Quand Claude te passe la main
@@ -75,7 +77,8 @@ la boîte, en faits neutres : c'est lui qui corrige l'outil.
 
 **Épreuves d'abord.** Avant de payer un clip, sors des images de départ et choisis : une fiche avec `"epreuves": 4` et sans
 `clips` (mêmes champs sinon), puis `courts <id>` pour les chemins. Regarde-les, donne ton avis au propriétaire, et anime
-celle qui est retenue avec une fiche `{"depart": "<id>/<numéro>", "clips": [...], "loras": [...]}`. Le détail est dans
+celle qui est retenue avec une fiche `{"depart": "<id>/<numéro>", "clips": [...], "loras": [...]}`. **Montre toujours les épreuves au
+propriétaire et attends son choix avant d'animer** : sans réponse de lui, tu n'animes rien. Le détail est dans
 `docs/agents.md`, section Courts. Pas besoin de fiche de casting pour cela.
 
 C'est le terrain d'essai : tu discutes l'idée avec le propriétaire, tu écris la fiche (personnage, image de départ, un à

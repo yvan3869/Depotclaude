@@ -508,6 +508,13 @@ La fiche est un fichier JSON :
   "clips": ["She ..."], "loras": ["nom_video:0.8"]}`. Avec `depart`, le personnage, l'image et `adultes` viennent de la fiche
   des epreuves (ne pas les redire) ; le clip 1 part de l'epreuve telle quelle, sans nouveau tirage. Aucune epreuve ne convient :
   corriger `image` et refaire des epreuves, plutot que lancer un clip sur une image moyenne (le clip coute dix fois plus).
+  **Regle du proprietaire (14/12/2026) : l'agent lui montre les epreuves avant de lancer la suite.** Il lui envoie les
+  images dans leur conversation (ou, s'il ne peut pas envoyer d'image, lui dit d'ouvrir la page Courts), donne son avis,
+  et attend sa reponse. Il n'anime que l'epreuve que le proprietaire a choisie ; sans reponse, il n'anime rien.
+  **Tout souci technique va a l'assistant, par la boite** (`dire --pour assistant`), pas au proprietaire : un refus de la
+  telecommande, une image ou un clip rate plusieurs fois, une LoRA sans effet, un visage qui change, un doute sur un
+  reglage ou sur ce qui est possible. L'assistant construit le studio et voit toute la chaine : il repond ou corrige
+  l'outil. Au proprietaire vont les choix et les gouts, pas les pannes.
   Pas besoin de fiche de casting ni de planches pour cela : les epreuves marchent pour un personnage du casting comme pour
   un personnage libre. Dans les epreuves, seules les LoRA d'image de `loras` agissent ; les LoRA de clip se mettent dans
   la fiche qui anime.
