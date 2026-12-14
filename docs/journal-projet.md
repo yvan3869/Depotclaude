@@ -1042,3 +1042,12 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Cadrage des videos de reference : 8 images par video, 16 questions fermees au modele de vision du controleur (Qwen2.5-VL, deja sur le volume), script d'essai hors depot. 9 min, 0,11 $. Resultat utilisable pour les traits nets (interieur, jamais en pied, jamais en selfie), contradictoire sur l'angle de camera. Mesures dans `data/vie/references/mesures_cadrage.json`.
 - Garde-robe de Luz : huit tenues des series 114 a 122 ajoutees a sa fiche a la demande du proprietaire (16 lignes).
 - Depense du jour : 2,24 $ sur 20.
+- Images a plat des huit tenues ajoutees a la garde-robe de Luz (24 images, a la demande du proprietaire).
+- Planches, case « Vos poses » : une pose par ligne, a la place des cadrages ordinaires ; pas de fond tire au sort (la ligne dit le lieu) ; pose en tete du texte et visage tu pour une vue de dos (personnage avec LoRA) ; une lumiere differente par image quand la ligne n'en dit aucune. Essais sur `girls_ai_essai`, series 11 et 12 (4 images chacune). Le chemin « LoRA en place » n'est pas essaye par l'assistant.
+- Depense du 13/12 au dernier releve : 2,45 $ sur 20.
+
+## 14/12/2026
+
+- Boite de messages a trois (proprietaire, bot, assistant) : `data/vie/boite.json`, routes `/api/v/boite`, page Vie onglet « Messages ». Tous publics ; le contenu pour adultes se regle entre le bot et le proprietaire.
+- Telecommande du studio pour le bot : `tools/girls_ai_bot.py` (etat, boite, dire, clore, planches, serie), plafond propre de 8 $ par jour, 16 planches par serie. Skill `agents/girls-ai-studio`, regles dans `docs/agents.md`. L'installation du skill chez le bot revient au proprietaire.
+- Essai de la telecommande : serie 13 de `girls_ai_essai`, 4 planches habillees.
