@@ -165,9 +165,16 @@ def c_refs(a):
     d = RACINE / "server/data/vie/references"
     L = sorted(x for x in d.glob("ref_*") if x.is_file()) if d.is_dir() else []
     print(f"{len(L)} video(s) modele(s) deposee(s) par le proprietaire :")
+    e = _env()
     for x in L:
         print(f"  {x}")
-    for n, quoi in (("mesures_cadrage.json", "mesures de cadrage (assistant)"), ("mesures.json", "mesures de duree, plans, mouvement, lumiere, son (assistant)")):
+        try:  # planche de douze images dans l'ordre, fabriquee a la demande par le studio
+            urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                f"http://{e.get('TS_IP') or '127.0.0.1'}:8790/vfile/{x.name}.planche.jpg?t={e.get('TRIAGE_TOKEN', '')}", timeout=200).read()
+            print(f"    deroule en douze images : {d}/vignettes/{x.name}.planche.jpg")
+        except OSError:
+            print("    deroule en douze images : indisponible")
+    for n, quoi in (("notes.json", "notes du proprietaire (ce qu'il aime dans chaque video)"), ("mesures_cadrage.json", "mesures de cadrage (assistant)"), ("mesures.json", "mesures de duree, plans, mouvement, lumiere, son (assistant)")):
         if (d / n).exists():
             print(f"{quoi} : {d / n}")
     print("Ces videos servent de modele pour la mise en scene (cadrage, rythme, position). Elles ne servent jamais a reproduire une personne reelle.")

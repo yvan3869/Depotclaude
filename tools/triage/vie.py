@@ -122,9 +122,10 @@ class Vie:
 
     def ref_fichier(self, nom):
         """Fichier d'une video de reference, ou une image tiree d'elle par ffmpeg :
-        <nom>.jpg (une image, pour l'affiche du lecteur) ou <nom>.bande.jpg (quatre images reparties sur la duree)."""
+        <nom>.jpg (une image, pour l'affiche du lecteur), <nom>.bande.jpg (quatre images reparties sur la duree) ou
+        <nom>.planche.jpg (douze images dans l'ordre, quatre par rangee : le deroule, pour l'agent du proprietaire)."""
         base, genre = nom, ""
-        for suf, g in ((".bande.jpg", "bande"), (".jpg", "affiche")):
+        for suf, g in ((".planche.jpg", "planche"), (".bande.jpg", "bande"), (".jpg", "affiche")):
             if nom.endswith(suf):
                 base, genre = nom[:-len(suf)], g
                 break
@@ -146,13 +147,20 @@ class Vie:
                 d = 0.0
             if genre == "affiche":
                 cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{d * 0.15:.2f}", "-i", str(src), "-frames:v", "1", "-vf", "scale=-2:640", "-q:v", "4", str(tmp)]
+            elif genre == "planche":
+                cmd = ["ffmpeg", "-v", "error", "-y"]
+                for i in range(12):
+                    cmd += ["-ss", f"{d * (i + 0.5) / 12:.2f}", "-i", str(src)]
+                cmd += ["-filter_complex", "".join(f"[{i}:v]scale=-2:480[v{i}];" for i in range(12))
+                        + "".join(f"[v{4 * r}][v{4 * r + 1}][v{4 * r + 2}][v{4 * r + 3}]hstack=inputs=4[r{r}];" for r in range(3)) + "[r0][r1][r2]vstack=inputs=3",
+                        "-frames:v", "1", "-q:v", "5", str(tmp)]
             else:
                 cmd = ["ffmpeg", "-v", "error", "-y"]
                 for k in (0.1, 0.35, 0.6, 0.85):
                     cmd += ["-ss", f"{d * k:.2f}", "-i", str(src)]
                 cmd += ["-filter_complex", "".join(f"[{i}:v]scale=-2:320[v{i}];" for i in range(4)) + "[v0][v1][v2][v3]hstack=inputs=4",
                         "-frames:v", "1", "-q:v", "5", str(tmp)]
-            subprocess.run(cmd, capture_output=True, timeout=90)
+            subprocess.run(cmd, capture_output=True, timeout=180)
             if not tmp.exists() or not tmp.stat().st_size:
                 raise FileNotFoundError(nom)
             tmp.replace(out)

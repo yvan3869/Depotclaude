@@ -189,7 +189,7 @@ function vueRefs() {
       <button data-a="refnote">${ic('valider')}Enregistrer la note</button><button data-a="refretirer">${ic('supprimer')}Retirer</button></div>
       <video controls playsinline preload="none" poster="/vfile/${encodeURIComponent(r.nom)}.jpg" src="/vfile/${encodeURIComponent(r.nom)}" style="display:block;max-width:100%;max-height:70vh;margin:8px 0;background:#000"></video>
       <img loading="lazy" alt="" src="/vfile/${encodeURIComponent(r.nom)}.bande.jpg" style="display:block;max-width:100%;margin:8px 0" onerror="this.remove()">
-      <textarea rows="2" placeholder="Ce que vous aimez dans cette vidéo (lu par vous seul)">${esc((P.ref_notes || {})[r.nom] || '')}</textarea></div>`).join('')}`;
+      <textarea rows="2" placeholder="Ce que vous aimez dans cette vidéo (lu par vous et par votre bot)">${esc((P.ref_notes || {})[r.nom] || '')}</textarea></div>`).join('')}`;
 }
 const ACT = {
   deposer: async () => {
