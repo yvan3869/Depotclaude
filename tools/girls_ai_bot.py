@@ -7,6 +7,7 @@
     python3 tools/girls_ai_bot.py clore m0003
     python3 tools/girls_ai_bot.py planches luz --n 8 [--tenue "..."] [--poses fichier.txt] [--adultes]
                                            [--lora nom:force ...] [--force 1.1] [--peau 2] [--angles corps] [--varier]
+    python3 tools/girls_ai_bot.py loras luz                 # LoRA en plus utilisables (nom court:force conseillee)
     python3 tools/girls_ai_bot.py serie luz [numero]        # images d'une serie (chemins) et choix du proprietaire
 
 Regles : docs/agents.md, section « Telecommande et boite de messages ». La cle d'acces est lue dans server/.env et n'est jamais affichee."""
@@ -115,6 +116,14 @@ def c_planches(a):
     print(f"suivre : python3 tools/girls_ai_bot.py etat ; puis : python3 tools/girls_ai_bot.py serie {a.slug}")
 
 
+def c_loras(a):
+    """LoRA en plus utilisables dans une serie de planches : nom court (a passer a --lora), intitule, force conseillee."""
+    L = [x for x in appel(f"/api/a/b?slug={a.slug}").get("loras") or [] if x.get("famille") not in ("wan22", "qwenedit")]
+    print(f"{len(L)} LoRA en plus utilisable(s), quatre au plus par serie :")
+    for x in L:
+        print(f"{x.get('name')}:{x.get('strength', 1.0)}  # {x.get('label') or ''}")
+
+
 def c_serie(a):
     d = appel(f"/api/a/b?slug={a.slug}")
     n = a.numero or derniere(d)
@@ -136,6 +145,7 @@ def main():
     x.add_argument("--poses", default=""); x.add_argument("--adultes", action="store_true"); x.add_argument("--lora", action="append")
     x.add_argument("--force", type=float, default=0); x.add_argument("--peau", type=int, default=0); x.add_argument("--angles", default="", choices=["", "corps", "face"])
     x.add_argument("--varier", action="store_true"); x.set_defaults(f=c_planches)
+    x = s.add_parser("loras"); x.add_argument("slug"); x.set_defaults(f=c_loras)
     x = s.add_parser("serie"); x.add_argument("slug"); x.add_argument("numero", nargs="?", type=int); x.set_defaults(f=c_serie)
     a = p.parse_args()
     a.f(a)

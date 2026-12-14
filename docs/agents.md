@@ -465,6 +465,7 @@ boite de messages a trois : `proprietaire`, `bot` (l'agent), `assistant` (Claude
   - `--adultes` ajoute `nsfw` au texte. `--lora` : nom court d'une LoRA chargee (`docker compose run --rm pilot lora list`), quatre au plus.
     `--force` : force de la LoRA du personnage pour la serie ; `--peau` : LoRA en plus retirees aux N derniers pas (2 a 4).
   - 16 planches par serie au plus. Un calcul deja en cours : la serie est mise en file et part seule ; ne pas relancer.
+- `loras <personnage>` : les LoRA en plus utilisables dans une serie, sous la forme `nom:force conseillee` a passer telle quelle a `--lora`.
 - `serie <personnage> [numero]` : chemin de chaque image de la serie et choix du proprietaire (`gardee` ou `-`). L'agent
   regarde et donne son avis au proprietaire ; il ne garde, ne supprime ni n'entraine rien.
 - Plafond : la telecommande ne lance plus rien quand la depense du jour (toutes sources) atteint 8 $. Un « REFUS : ... »
