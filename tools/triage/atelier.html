@@ -1374,7 +1374,7 @@ async function bDepart(f) {  // image de depart du banc des clips : reduite a 12
 async function bDevis() {
   const el = $('#bdevis'); if (!el) return;
   const d = await api(`/api/a/b/devis?slug=${A.slug}&passages=${$('#bpass').value}`);
-  el.textContent = `${d.images} image(s) gardée(s) : environ ${d.minutes} min et ${usd(d.usd)}` + (d.minutes > 70 ? ' ; trop long, 70 min au plus : baisser les passages ou garder moins de planches' : '');
+  el.textContent = `${d.images} image(s) gardée(s) : environ ${d.minutes} min et ${usd(d.usd)}` + (d.minutes > 140 ? ' ; trop long, 140 min au plus : baisser les passages ou garder moins de planches' : '');
 }
 const bMaj = r => { if (r && r.lieux) A = r; return vueAtelier(A.slug); };
 Object.assign(actions, {

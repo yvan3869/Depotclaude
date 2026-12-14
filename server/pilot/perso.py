@@ -183,7 +183,7 @@ def entrainer(a, cfg):
     out = Path(lot["out"])
     out.mkdir(parents=True, exist_ok=True)
     infra = {**cfg["infra"], "gpu_types": cfg["infra"].get("gpu_types_video") or cfg["infra"]["gpu_types"]}  # carte rapide en premier
-    delai = min(int(lot.get("delai_min") or 75), infra.get("max_session_min", 90) - 10)
+    delai = min(int(lot.get("delai_min") or 75), 170)  # un entrainement long depasse la session ordinaire ; le filet (reap) laisse 190 min aux pods « lora »
     jtok = secrets.token_urlsafe(24)
     H = {"Authorization": f"token {jtok}"}
     t0, pod_id = time.time(), None

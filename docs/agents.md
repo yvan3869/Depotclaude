@@ -378,7 +378,7 @@ personnage d'une video a l'autre, par description ou d'apres une photo. Cinq ong
   portraits crees d'apres sa description, le proprietaire en retient un). Tenue de la serie, case « pour adultes » et
   LoRA en plus : a la main du proprietaire ; l'assistant ne lance et ne regarde que des series habillees.
 - **LoRA** : entrainement sur les planches gardees (10 au moins, 20 a 40 conseillees), sur un pod a lui supprime a la
-  fin (70 min au plus, devis affiche, plafond du jour verifie), puis images d'essai a trois forces. Une version ne
+  fin (140 min au plus, devis affiche, plafond du jour verifie), puis images d'essai a trois forces. Une version ne
   devient la LoRA du personnage que si le proprietaire l'adopte ; la precedente se remet d'un bouton.
 
 Fichiers : `server/data/personnages/<slug>/` (`biblio.json` : choix, planches gardees, versions ; images `l_`, `t_`,

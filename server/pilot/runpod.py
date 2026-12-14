@@ -138,7 +138,7 @@ def reap(prefix, max_age_min):
             continue
         t = _created(p)
         age = (time.time() - t) / 60 if t else max_age_min + 1
-        if age > max_age_min:
+        if age > (max(max_age_min, 190) if p.get("name", "").startswith(prefix + "lora-") else max_age_min):  # entrainement d'une LoRA : jusqu'a 170 min
             delete_pod(p["id"])
             killed.append(p["id"])
     return killed

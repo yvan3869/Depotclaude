@@ -1395,8 +1395,8 @@ class Biblio:
         dv = self.devis(slug, passages)
         if dv["images"] < 10:
             raise ValueError(f"il faut au moins 10 planches gardées ({dv['images']} pour l'instant) ; 20 à 40 donnent un meilleur résultat")
-        if dv["minutes"] > 70:
-            raise ValueError(f"entraînement trop long ({dv['minutes']} min estimées, 70 au plus) : garder moins d'images ou baisser les passages")
+        if dv["minutes"] > 140:
+            raise ValueError(f"entraînement trop long ({dv['minutes']} min estimées, 140 au plus) : garder moins d'images ou baisser les passages")
         dep = self.at.depense()
         if dep and dep["jour"] + dv["usd"] > dep["plafond"]:
             raise ValueError(f"plafond du jour : {dv['usd']:.2f} $ estimés, il reste {dep['plafond'] - dep['jour']:.2f} $")
@@ -1423,7 +1423,7 @@ class Biblio:
                                                          "relaxed friendly expression, in front of a plain light grey wall", encoding="utf-8")
         pre = self._prefixe(p)
         essais = [{"sortie": f"e_{ver}_{int(f * 10)}_{i + 1}", "prompt": f"{pre}vertical {e}{FIN}", "seed": 900 + i, "force": f} for i, e in enumerate(ESSAIS) for f in FORCES]
-        log = self._lancer(slug, "entrainement", {"nom": nom, "images": str(jeu), "passages": passages, "delai_min": 80, "essais": essais}, len(essais), veille=False)
+        log = self._lancer(slug, "entrainement", {"nom": nom, "images": str(jeu), "passages": passages, "delai_min": max(80, min(dv["minutes"] + 30, 170)), "essais": essais}, len(essais), veille=False)
         bb["loras"].append({"v": ver, "nom": nom, "etat": "en cours", "date": time.strftime("%d/%m/%Y %H:%M"), "passages": passages, "images": dv["images"], "visage": visage,
                             "log": str(log), "fichier": "", "cout": None})
         self._ecrire(slug, bb)
