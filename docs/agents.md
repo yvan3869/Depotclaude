@@ -447,6 +447,7 @@ boite de messages a trois : `proprietaire`, `bot` (l'agent), `assistant` (Claude
 - `boite` : les messages qui attendent l'agent (`--moi assistant` pour ceux de l'assistant, `--tout` pour tout voir).
   `dire --pour <qui> [--suite <id>] [--sujet "..."] "texte"` : deposer un message ; `--suite` repond a un message et le classe.
   `clore <id>` : classer sans repondre. Le proprietaire lit et ecrit dans la page Vie, onglet « Messages ».
+- Frein : 1000 messages par expediteur sur 24 h (agent, assistant). L'assistant peut « sonner » l'agent (`tools/girls_ai_sonne_bot.sh`, message fixe : lire sa boite).
 - **La boite est tous publics.** L'assistant la lit et ne traite pas le detail pour adultes : pas de pose, de scene ni de
   description d'image pour adultes dans un message. Faits neutres seulement : fait ou non, numero de serie, nombres, defaut
   technique. Le contenu pour adultes se regle entre l'agent et le proprietaire, dans leur conversation, et entre au studio

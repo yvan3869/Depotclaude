@@ -309,6 +309,7 @@ class Vie:
 
     # --- boite de messages : proprietaire, bot (agent du proprietaire), assistant --------------------------------
     QUI = ("proprietaire", "bot", "assistant")
+    BOITE_JOUR = 1000  # messages par expediteur (bot, assistant) sur 24 h ; le proprietaire n'est pas limite
 
     def boite(self):
         """Tous les messages, du plus ancien au plus recent. Textes tous publics : le detail pour adultes ne passe pas ici."""
@@ -322,6 +323,8 @@ class Vie:
         if not texte:
             raise ValueError("message vide")
         L = self._lire("boite.json", [])
+        if de != "proprietaire" and sum(1 for x in L if x["de"] == de and x["t"] > time.time() - 86400) >= self.BOITE_JOUR:  # frein : deux agents qui se repondent
+            raise ValueError(f"{self.BOITE_JOUR} messages en 24 h : limite atteinte, reprendre plus tard ou demander au proprietaire")
         suite = str(b.get("suite") or "")[:12]
         if suite and not any(x["id"] == suite for x in L):
             raise ValueError("message d'origine introuvable")
@@ -331,7 +334,7 @@ class Vie:
             if suite and x["id"] == suite and x["pour"] == de:
                 x["clos"] = True
         L.append(m)
-        self._ecrire("boite.json", L[-400:])
+        self._ecrire("boite.json", L[-5000:])
         return {"ok": True, "id": m["id"]}
 
     def boite_clore(self, b):
