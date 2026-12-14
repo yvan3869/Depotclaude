@@ -72,6 +72,7 @@ class Vie:
                          "claude": bool(self._lire("plume.json", {}).get("claude", "opus")) and plume.PlumeClaude(self.data).vivant()},
                "ecrivain": {"modele": bool(_c(e.get("modele"), 200)), "consigne": len(str(e.get("consigne") or ""))},
                "cartes": {str(n): sum(1 for c in cartes if isinstance(c, dict) and c.get("niveau") == n) for n in range(1, cerveau.NIVEAU_MAX + 1)}}
+        out["boite"] = sum(1 for x in self._lire("boite.json", []) if x.get("pour") == "proprietaire" and not x.get("clos"))
         try:
             out["suivi"] = [l for l in self.log.read_text(encoding="utf-8").splitlines() if " vie : " in l or " plume : " in l or "ARRET" in l][-12:]
         except OSError:
@@ -306,9 +307,46 @@ class Vie:
         self.studio.poser(f"Vie de {c.casting().get('nom') or c.slug}")
         return {"lance": jours, "t": int(time.time())}
 
+    # --- boite de messages : proprietaire, bot (agent du proprietaire), assistant --------------------------------
+    QUI = ("proprietaire", "bot", "assistant")
+
+    def boite(self):
+        """Tous les messages, du plus ancien au plus recent. Textes tous publics : le detail pour adultes ne passe pas ici."""
+        return {"ok": True, "messages": self._lire("boite.json", [])[-200:]}
+
+    def boite_dire(self, b):
+        de, pour = str(b.get("de") or ""), str(b.get("pour") or "")
+        if de not in self.QUI or pour not in self.QUI or de == pour:
+            raise ValueError("de et pour : proprietaire, bot ou assistant, differents l'un de l'autre")
+        texte = _c(b.get("texte"), 2000)
+        if not texte:
+            raise ValueError("message vide")
+        L = self._lire("boite.json", [])
+        suite = str(b.get("suite") or "")[:12]
+        if suite and not any(x["id"] == suite for x in L):
+            raise ValueError("message d'origine introuvable")
+        m = {"id": f"m{(max([int(x['id'][1:]) for x in L] or [0]) + 1):04d}", "t": int(time.time()), "de": de, "pour": pour,
+             "sujet": _c(b.get("sujet"), 120), "texte": texte, "suite": suite, "clos": False}
+        for x in L:  # repondre a un message le classe
+            if suite and x["id"] == suite and x["pour"] == de:
+                x["clos"] = True
+        L.append(m)
+        self._ecrire("boite.json", L[-400:])
+        return {"ok": True, "id": m["id"]}
+
+    def boite_clore(self, b):
+        L = self._lire("boite.json", [])
+        for x in L:
+            if x["id"] == str(b.get("id") or ""):
+                x["clos"] = bool(b.get("clos", True))
+        self._ecrire("boite.json", L)
+        return {"ok": True}
+
     # --- routes ---------------------------------------------------------------------------------------------
     def get(self, path, q):
         slug = str((q.get("slug") or [""])[0])[:40]
+        if path == "/api/v/boite":
+            return self.boite()
         if path == "/api/v/etat":
             return self.etat(slug)
         if path == "/api/v/prive":
@@ -317,5 +355,6 @@ class Vie:
 
     def post(self, path, b):
         f = {"/api/v/fiche": self.fiche, "/api/v/ecrivain": self.ecrivain, "/api/v/cartes": self.cartes, "/api/v/intime": self.intime,
-             "/api/v/jour": self.jour, "/api/v/ref": self.ref_note, "/api/v/lancer": self.lancer}.get(path)
+             "/api/v/jour": self.jour, "/api/v/ref": self.ref_note, "/api/v/lancer": self.lancer,
+             "/api/v/boite": self.boite_dire, "/api/v/boite/clore": self.boite_clore}.get(path)
         return f(b) if f else None

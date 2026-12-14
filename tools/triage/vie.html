@@ -23,7 +23,9 @@
 <script>
 let E = null, P = null, slug = '';
 try { slug = localStorage.getItem('vie:slug') || ''; } catch (e) {}
-const vue = $('#vue'), ONG = [['journal', 'Journal'], ['fiche', 'Fiche de vie'], ['cartes', 'Cartes'], ['ecrivain', 'Écrivain'], ['references', 'Références']];
+const vue = $('#vue'), ONG = [['journal', 'Journal'], ['fiche', 'Fiche de vie'], ['cartes', 'Cartes'], ['ecrivain', 'Écrivain'], ['references', 'Références'], ['messages', 'Messages']];
+const QUI = {proprietaire: 'Vous', bot: 'Votre bot', assistant: 'Claude'};
+let B = null;
 const onglet = () => (location.hash.slice(2) || 'journal');
 const JG = [['energie', 'Énergie'], ['humeur', 'Humeur'], ['envie', 'Envie'], ['argent', "Pression d'argent"], ['sociabilite', 'Envie de monde']];
 const ta = (k, lab, v, a = '', rows = 2) => `<label>${esc(lab)}<textarea data-k="${k}" rows="${rows}">${esc(v || '')}</textarea>${aide(a)}</label>`;
@@ -32,15 +34,16 @@ async function charge() {
   E = await api('/api/v/etat?slug=' + encodeURIComponent(slug)); slug = E.slug;
   try { localStorage.setItem('vie:slug', slug); } catch (e) {}
   if (['cartes', 'ecrivain', 'references'].includes(onglet())) P = await api('/api/v/prive?slug=' + encodeURIComponent(slug));
+  if (onglet() === 'messages') B = (await api('/api/v/boite')).messages;
   rendre();
   clearTimeout(charge.t); if (E.en_cours) charge.t = setTimeout(() => charge().catch(() => {}), 8000);
 }
 function rendre() {
   $('#persos').innerHTML = E.personnages.map(p => `<a class="chip${p.slug === slug ? ' on' : ''}" data-p="${esc(p.slug)}">${esc(p.nom)}</a>`).join('');
-  $('#onglets').innerHTML = ONG.map(([k, l]) => `<a class="chip${onglet() === k ? ' on' : ''}" href="#/${k}">${l}</a>`).join('');
+  $('#onglets').innerHTML = ONG.map(([k, l]) => `<a class="chip${onglet() === k ? ' on' : ''}" href="#/${k}">${l}${k === 'messages' && E.boite ? ` (${E.boite})` : ''}</a>`).join('');
   $('#etat').textContent = E.en_cours ? 'elle pense…' : E.occupe ? 'calcul en cours' : '';
   if (!slug) { vue.innerHTML = '<p class="mut">Aucun personnage.</p>'; return; }
-  ({journal: vueJournal, fiche: vueFiche, cartes: vueCartes, ecrivain: vueEcrivain, references: vueRefs}[onglet()] || vueJournal)();
+  ({journal: vueJournal, fiche: vueFiche, cartes: vueCartes, ecrivain: vueEcrivain, references: vueRefs, messages: vueMessages}[onglet()] || vueJournal)();
 }
 
 // --- Journal -----------------------------------------------------------------------------------------
@@ -152,6 +155,30 @@ function vueEcrivain() {
 }
 
 // --- Actions -----------------------------------------------------------------------------------------
+function vueMessages() {
+  const L = (B || []).slice().reverse(), quand = t => new Date(t * 1000).toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'});
+  const carte = m => `<div class="panel" style="${m.pour === 'proprietaire' && !m.clos ? 'border-color:var(--acc)' : m.clos ? 'opacity:.6' : ''}">
+      <div class="mut">${esc(QUI[m.de])} à ${esc(QUI[m.pour]).toLowerCase()} · ${quand(m.t)}${m.suite ? ` · réponse à ${esc(m.suite)}` : ''} · ${esc(m.id)}${m.clos ? ' · classé' : ''}</div>
+      ${m.sujet ? `<b>${esc(m.sujet)}</b>` : ''}<div style="white-space:pre-wrap;margin-top:4px">${esc(m.texte)}</div>
+      <div class="row" style="margin-top:6px">${m.de !== 'proprietaire' ? `<button class="s" data-a="mrep" data-i="${m.id}" data-q="${m.de}">${ic('ecrire')}Répondre</button>` : ''}
+        <button class="s" data-a="mclore" data-i="${m.id}" data-c="${m.clos ? '' : '1'}">${ic('valider')}${m.clos ? 'Rouvrir' : 'Classer'}</button></div></div>`;
+  vue.innerHTML = `<div class="panel"><b>Écrire</b>
+      <div class="mut">Une boîte pour trois : vous, votre bot et Claude. Chacun y laisse ses demandes et ses réponses ; le bot et Claude la lisent quand ils travaillent, pas à la seconde. Textes tous publics : le détail pour adultes se règle entre vous et votre bot, pas ici.</div>
+      <label>À<select id="mpour"><option value="bot">Votre bot</option><option value="assistant">Claude</option></select></label>
+      <input type="hidden" id="msuite"><label>Sujet (facultatif)<input id="msujet" maxlength="120"></label>
+      <label>Message<textarea id="mtexte" rows="3"></textarea></label>
+      <div class="row"><button class="p" data-a="mdire">${ic('envoyer')}Envoyer</button><span class="mut" id="mrepa"></span></div></div>
+    ${L.map(carte).join('') || '<p class="mut">Aucun message pour l\'instant.</p>'}`;
+}
+vue.addEventListener('click', async ev => {
+  const el = ev.target.closest('[data-a]'); if (!el || !['mdire', 'mrep', 'mclore'].includes(el.dataset.a)) return;
+  if (el.dataset.a === 'mrep') { $('#mpour').value = el.dataset.q; $('#msuite').value = el.dataset.i; $('#mrepa').textContent = 'Réponse à ' + el.dataset.i; $('#mtexte').focus(); return; }
+  try {
+    if (el.dataset.a === 'mclore') await api('/api/v/boite/clore', {id: el.dataset.i, clos: !!el.dataset.c});
+    else await api('/api/v/boite', {de: 'proprietaire', pour: $('#mpour').value, sujet: $('#msujet').value, texte: $('#mtexte').value, suite: $('#msuite').value});
+    await charge();
+  } catch (e) { toast(e.message || String(e)); }
+});
 function vueRefs() {
   const tot = E.references.reduce((s, r) => s + r.mo, 0);
   vue.innerHTML = `<div class="panel"><h2>Vidéos de référence <small>${E.references.length} vidéo(s), ${Math.round(tot)} Mo</small></h2>

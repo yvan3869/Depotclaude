@@ -438,6 +438,38 @@ une commande de script est deposee dans `server/data/vie/commandes/<slug>_<date>
   Il n'y a pas d'autre canal : ne rien ecrire dans `server/data/`.
 - Une commande par video. Les commandes dont `etat` vaut `a_ecrire` sont a prendre, de la plus ancienne a la plus recente.
 
+## Telecommande et boite de messages (14/12/2026)
+`python3 tools/girls_ai_bot.py` (depuis la racine du depot) : la telecommande du studio pour l'agent du proprietaire, et la
+boite de messages a trois : `proprietaire`, `bot` (l'agent), `assistant` (Claude, qui construit le studio). Skill :
+`agents/girls-ai-studio/SKILL.md`.
+
+- `etat` : calcul en cours, file d'attente, depense du jour, messages en attente pour chacun.
+- `boite` : les messages qui attendent l'agent (`--moi assistant` pour ceux de l'assistant, `--tout` pour tout voir).
+  `dire --pour <qui> [--suite <id>] [--sujet "..."] "texte"` : deposer un message ; `--suite` repond a un message et le classe.
+  `clore <id>` : classer sans repondre. Le proprietaire lit et ecrit dans la page Vie, onglet « Messages ».
+- **La boite est tous publics.** L'assistant la lit et ne traite pas le detail pour adultes : pas de pose, de scene ni de
+  description d'image pour adultes dans un message. Faits neutres seulement : fait ou non, numero de serie, nombres, defaut
+  technique. Le contenu pour adultes se regle entre l'agent et le proprietaire, dans leur conversation, et entre au studio
+  par un fichier de `server/jobs/atelier/` passe a la telecommande.
+- **Passage de main** : quand un travail contient une part pour adultes, l'assistant le dit dans la boite (`pour: bot`) en
+  termes neutres ; l'agent demande ses souhaits au proprietaire, ecrit, lance, et repond dans la boite en faits neutres.
+- `planches <personnage> --n 8 [--tenue "..."] [--poses fichier.txt] [--adultes] [--lora nom:force ...] [--force 1.1]
+  [--peau 2] [--angles corps|face] [--varier]` : une serie de planches (photos d'elle qui servent a entrainer sa LoRA).
+  - `--poses` : un fichier texte, une pose par ligne, en anglais, 24 lignes et 300 caracteres par ligne au plus. Chaque
+    ligne dit le cadrage, la pose et le lieu (aucun fond n'est ajoute) ; si elle ne dit rien de la lumiere, une lumiere
+    differente est tiree pour chaque image. Varier d'une ligne a l'autre le lieu, la distance et le cote d'ou on la voit :
+    des lignes qui se passent toutes au meme endroit donnent des images qui se ressemblent. Pour une vue de dos, l'ecrire
+    en toutes lettres (`from behind`, `back view`) : le visage est alors tu.
+  - Elle est seule a l'image : ni partenaire, ni objet d'acte. Une LoRA de personnage apprend tout ce qui revient souvent.
+  - Ne pas redire son physique (la fiche le porte). `--tenue` : anglais, commence par `wearing` ; vide : sa garde-robe a tour de role.
+  - `--adultes` ajoute `nsfw` au texte. `--lora` : nom court d'une LoRA chargee (`docker compose run --rm pilot lora list`), quatre au plus.
+    `--force` : force de la LoRA du personnage pour la serie ; `--peau` : LoRA en plus retirees aux N derniers pas (2 a 4).
+  - 16 planches par serie au plus. Un calcul deja en cours : la serie est mise en file et part seule ; ne pas relancer.
+- `serie <personnage> [numero]` : chemin de chaque image de la serie et choix du proprietaire (`gardee` ou `-`). L'agent
+  regarde et donne son avis au proprietaire ; il ne garde, ne supprime ni n'entraine rien.
+- Plafond : la telecommande ne lance plus rien quand la depense du jour (toutes sources) atteint 8 $. Un « REFUS : ... »
+  se rapporte tel quel.
+
 ## Livrer un script a la Production
 1. **Lire le projet** : `server/data/projets/pNNNN/projet.json` (lecture seule). On y trouve le
    personnage, le pitch, la date du personnage (`date_perso`), le `contexte` et les scenes deja
