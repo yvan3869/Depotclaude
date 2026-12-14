@@ -1058,3 +1058,13 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Courts : personnage libre (hors casting, invente, 21 ans au moins exige), deroule en douze images des sequences et des videos de reference pour l'agent, liste des personnages. Essai k0002 (personnage libre, tous publics, un clip) : 0,12 $ ; refus verifie pour un age de 19 ans.
 - References : envoi par morceaux avec reprise ; mesures declenchees toutes seules apres un depot (`pilot.refs` : ffmpeg puis cadrage). Premier passage automatique sur quatre nouvelles videos (sept au total) : 0,17 $. Cosplay de personnages de fiction autorise dans les Courts (adulte en costume, jamais l'interprete reel).
 - LoRA video retenue par le proprietaire chargee sur le volume a sa demande (1,2 Go). Depense du jour : 4,19 $ sur 20.
+
+### 14/12/2026, soir : sonnette automatique, epreuves des Courts
+- Boite : le service `girls-ai-boite` sonne l'agent du proprietaire des qu'un message arrive pour lui (essai : reponse en 16 s).
+- Courts : epreuves avant la video. Fiche `"epreuves": N` (8 au plus) = images de depart seules ; fiche `"depart": "kNNNN/n"` =
+  animer celle qui est choisie, sans nouveau tirage. Page Courts : bouton « Epreuves d'abord », bouton « Animer » sous chaque image.
+  Essai tous publics sur un personnage libre : k0005 (3 epreuves, 0,06 $), k0006 (clip parti de l'epreuve 2, 0,13 $).
+  Non essaye par l'assistant : contenu pour adultes, LoRA de clip, personnage du casting avec sa LoRA.
+- Regles du proprietaire, ecrites dans `docs/agents.md` et la skill : l'agent lui montre les epreuves et attend son choix avant
+  d'animer ; tout souci technique va a l'assistant par la boite.
+- Depense du jour apres ces essais : environ 5,1 $ sur 20.
