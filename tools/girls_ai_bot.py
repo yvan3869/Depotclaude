@@ -7,8 +7,11 @@
     python3 tools/girls_ai_bot.py clore m0003
     python3 tools/girls_ai_bot.py planches luz --n 8 [--tenue "..."] [--poses fichier.txt] [--adultes]
                                            [--lora nom:force ...] [--force 1.1] [--peau 2] [--angles corps] [--varier]
-    python3 tools/girls_ai_bot.py loras luz                 # LoRA en plus utilisables (nom court:force conseillee)
+    python3 tools/girls_ai_bot.py loras [--video]           # LoRA chargees, d'image ou de clip (nom court:force conseillee)
     python3 tools/girls_ai_bot.py serie luz [numero]        # images d'une serie (chemins) et choix du proprietaire
+    python3 tools/girls_ai_bot.py court fiche.json          # lancer une petite sequence (image + 1 a 3 clips)
+    python3 tools/girls_ai_bot.py courts [id]               # sequences faites : etat, chemins des fichiers, note du proprietaire
+    python3 tools/girls_ai_bot.py refs                      # videos modeles du proprietaire : chemins et mesures
 
 Regles : docs/agents.md, section « Telecommande et boite de messages ». La cle d'acces est lue dans server/.env et n'est jamais affichee."""
 import argparse
@@ -117,11 +120,57 @@ def c_planches(a):
 
 
 def c_loras(a):
-    """LoRA en plus utilisables dans une serie de planches : nom court (a passer a --lora), intitule, force conseillee."""
-    L = [x for x in appel(f"/api/a/b?slug={a.slug}").get("loras") or [] if x.get("famille") not in ("wan22", "qwenedit")]
-    print(f"{len(L)} LoRA en plus utilisable(s), quatre au plus par serie :")
+    """LoRA chargees sur le volume : nom court (a passer a --lora ou dans une fiche), force conseillee, intitule, categorie."""
+    L = [x for x in appel("/api/h/etat").get("retenues") or [] if x.get("chargee") and x.get("volume") is not False and x.get("famille") != "qwenedit"
+         and (x.get("famille") == "wan22") == a.video]
+    print(f"{len(L)} LoRA {'de clip (video)' if a.video else 'd image'} chargee(s) ; quatre au plus par lancement :")
     for x in L:
-        print(f"{x.get('name')}:{x.get('strength', 1.0)}  # {x.get('label') or ''}")
+        print(f"{x.get('catalogue')}:{x.get('strength', 1.0)}  # {x.get('label') or ''} ({x.get('cat') or ''})")
+
+
+def c_court(a):
+    j, _ = depense()
+    if j >= PLAFOND_BOT:
+        sys.exit(f"REFUS : depense du jour {j:.2f} $, plafond de la telecommande {PLAFOND_BOT:.0f} $ atteint. Reprendre demain ou demander au proprietaire.")
+    try:
+        b = json.loads(Path(a.fiche).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as x:
+        sys.exit(f"REFUS : fiche illisible ({type(x).__name__}) : un fichier JSON, voir docs/agents.md")
+    if not isinstance(b, dict):
+        sys.exit("REFUS : la fiche est un objet JSON")
+    b = {k: b.get(k) for k in ("personnage", "titre", "image", "clips", "loras", "adultes", "force", "seed")} | {"par": a.de, "hd": False}
+    r = appel("/api/c/lancer", b)
+    print(f"court {r['id']} lance : {r['clips']} clip(s). Compter 5 a 10 minutes.")
+    print(f"suivre : python3 tools/girls_ai_bot.py courts {r['id']}")
+
+
+def c_courts(a):
+    L = appel("/api/c/faits")["courts"]
+    for c in [x for x in L if not a.id or x["id"] == a.id][: 1 if a.id else 15]:
+        print(f"{c['id']} | {c['personnage']} | {c['date']} | par {c['par']} | {c['etat']} | {c['clips']} clip(s) demandes, {len(c['clips_faits'])} faits"
+              f" | note du proprietaire : {c['note'] or '-'}{' | gardee' if c['garde'] else ''}{' | ' + format(c['usd'], '.2f') + ' $' if c['usd'] else ''}")
+        if a.id:
+            base = f"{RACINE}/server/data/courts/{c['id']}"
+            for n in [c["depart"], *c["clips_faits"], c["sequence"]]:
+                if n:
+                    print(f"  {base}/media/{n}")
+            print(f"  fiche et avis du proprietaire : {base}/fiche.json")
+            for l in c["suivi"] if c["etat"] != "terminé" else []:
+                print(f"  journal : {l}")
+    if not L:
+        print("aucune sequence")
+
+
+def c_refs(a):
+    d = RACINE / "server/data/vie/references"
+    L = sorted(x for x in d.glob("ref_*") if x.is_file()) if d.is_dir() else []
+    print(f"{len(L)} video(s) modele(s) deposee(s) par le proprietaire :")
+    for x in L:
+        print(f"  {x}")
+    for n, quoi in (("mesures_cadrage.json", "mesures de cadrage (assistant)"), ("mesures.json", "mesures de duree, plans, mouvement, lumiere, son (assistant)")):
+        if (d / n).exists():
+            print(f"{quoi} : {d / n}")
+    print("Ces videos servent de modele pour la mise en scene (cadrage, rythme, position). Elles ne servent jamais a reproduire une personne reelle.")
 
 
 def c_serie(a):
@@ -145,7 +194,10 @@ def main():
     x.add_argument("--poses", default=""); x.add_argument("--adultes", action="store_true"); x.add_argument("--lora", action="append")
     x.add_argument("--force", type=float, default=0); x.add_argument("--peau", type=int, default=0); x.add_argument("--angles", default="", choices=["", "corps", "face"])
     x.add_argument("--varier", action="store_true"); x.set_defaults(f=c_planches)
-    x = s.add_parser("loras"); x.add_argument("slug"); x.set_defaults(f=c_loras)
+    x = s.add_parser("loras"); x.add_argument("slug", nargs="?"); x.add_argument("--video", action="store_true"); x.set_defaults(f=c_loras)
+    x = s.add_parser("court"); x.add_argument("fiche"); x.add_argument("--de", default="bot", choices=["bot", "assistant"]); x.set_defaults(f=c_court)
+    x = s.add_parser("courts"); x.add_argument("id", nargs="?"); x.set_defaults(f=c_courts)
+    s.add_parser("refs").set_defaults(f=c_refs)
     x = s.add_parser("serie"); x.add_argument("slug"); x.add_argument("numero", nargs="?", type=int); x.set_defaults(f=c_serie)
     a = p.parse_args()
     a.f(a)

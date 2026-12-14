@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courts - petites séquences</title>
+<meta name="theme-color" content="#0e0c13">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  video, .vimg { display:block; max-width:100%; max-height:70vh; margin:8px 0; border-radius:var(--r); background:#000; }
+  .etoiles button { min-width:38px; }
+  .etoiles button.on { background:var(--acc); color:#000; }
+</style></head><body>
+<header><div class="l1"><a href="/">Studio</a><b>Courts</b><span class="sp"></span><small id="etat"></small></div></header>
+<main id="vue"></main>
+<script src="/ui.js"></script>
+<script>
+let E = null;
+const vue = $('#vue');
+async function charge() {
+  const saisie = document.activeElement && ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
+  E = await api('/api/c/etat');
+  $('#etat').textContent = E.occupe ? 'calcul en cours' : '';
+  if (!saisie || !vue.innerHTML) rendre();
+  clearTimeout(charge.t); if (E.occupe) charge.t = setTimeout(() => charge().catch(() => {}), 10000);
+}
+function carte(c) {
+  const f = n => `/cfile/${c.id}/${encodeURIComponent(n)}`;
+  return `<div class="panel" data-id="${c.id}"><div class="row"><b>${esc(c.titre || c.id)}</b><span class="badge ${c.etat === 'terminé' ? 'v' : c.etat === 'en cours' ? '' : 'a'}">${esc(c.etat)}</span>
+      <span class="mut">${esc(c.id)} · ${esc(c.personnage)} · ${esc(c.date)} · par ${c.par === 'bot' ? 'votre bot' : 'vous'}${c.usd ? ' · ' + String(c.usd).replace('.', ',') + ' $' : ''}</span></div>
+    ${c.sequence ? `<video controls playsinline loop preload="metadata" ${c.depart ? `poster="${f(c.depart)}"` : ''} src="${f(c.sequence)}"></video>` : c.depart ? `<img class="vimg" alt="" src="${f(c.depart)}">` : ''}
+    ${c.etat !== 'terminé' && c.suivi.length ? `<pre>${esc(c.suivi.join('\n'))}</pre>` : ''}
+    <details class="pli"><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
+      <div class="row" style="margin-top:6px"><button class="s" data-a="reprendre">${ic('copier')}Reprendre cette fiche</button></div></details>
+    ${c.etat === 'terminé' ? `<div class="row etoiles" style="margin-top:6px">${[1, 2, 3, 4, 5].map(n => `<button class="s${c.note === n ? ' on' : ''}" data-a="note" data-n="${n}">${n}</button>`).join('')}
+      <button class="s${c.garde ? ' p' : ''}" data-a="garde">${ic('valider')}${c.garde ? 'Gardée' : 'Garder'}</button></div>
+      <label>Votre avis (lu par votre bot)<textarea data-avis rows="2">${esc(c.avis)}</textarea></label>
+      <div class="row"><button class="s" data-a="avis">${ic('valider')}Enregistrer l'avis</button></div>` : ''}</div>`;
+}
+function rendre() {
+  const plie = k => { try { return localStorage.getItem('sec:' + k); } catch (e) { return null; } };
+  const o = (k, d) => ((plie(k) === null ? d : plie(k) === '1') ? ' open' : '');
+  vue.innerHTML = `<details class="sec" data-sec="court-nouv"${o('court-nouv', false)}><summary><span class="n">1</span>Nouvelle séquence</summary>
+      <div class="mut">Une petite séquence simple : un personnage, une image de départ, puis un à ${E.clips_max} clips de 5 secondes qui se suivent sans coupe. Votre bot peut remplir et lancer ces fiches lui-même ; vous pouvez aussi le faire ici.</div>
+      <label>Personnage<select id="kp">${E.personnages.map(p => `<option value="${esc(p.slug)}">${esc(p.nom)}</option>`).join('')}</select></label>
+      <label>Titre (pour s'y retrouver)<input id="kt" maxlength="80"></label>
+      <label>Image de départ (anglais)<textarea id="ki" rows="3"></textarea>${aide('Le cadrage, la pose, le lieu, la lumière, ce qu\'elle porte. Son physique n\'est pas à redire : sa fiche le porte.')}</label>
+      ${[1, 2, 3].slice(0, E.clips_max).map(i => `<label>Clip ${i} : le mouvement (anglais)${i > 1 ? ', facultatif' : ''}<textarea data-clip rows="2"></textarea>${i === 1 ? aide('Un seul geste par clip, une phrase qui commence par « She ». Chaque clip repart de la fin du précédent.') : ''}</label>`).join('')}
+      <label>LoRA (noms courts, séparés par une virgule ; force après deux-points)<input id="kl" placeholder="nom_court:0.6, autre_nom">${aide('Les noms se lisent dans Matériel, « Chargées ». Image et vidéo mélangées : le studio trie. Quatre au plus.')}</label>
+      <div class="row"><label class="c"><input type="checkbox" id="ka">Pour adultes</label><label class="c"><input type="checkbox" id="kh">Grande taille (quatre fois plus cher)</label></div>
+      <div class="acts"><div class="act"><button class="p" data-a="lancer"${E.occupe || !E.can_run ? ' disabled' : ''}>${ic('lancer')}Lancer</button>
+        <span class="mut">${E.occupe ? 'Un calcul est en cours : attendre sa fin.' : !E.can_run ? 'Clé RunPod absente.' : 'Environ 0,05 à 0,15 $ en petite taille, 5 à 10 minutes.'}</span></div></div></details>
+    <details class="sec" data-sec="court-liste"${o('court-liste', true)}><summary><span class="n">2</span>Séquences<small>${E.courts.length}</small></summary>
+      ${E.courts.map(carte).join('') || '<p class="mut">Aucune séquence pour l\'instant.</p>'}</details>`;
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-a]'); if (!el) return;
+  const p = el.closest('[data-id]'), id = p && p.dataset.id, a = el.dataset.a, c = id && E.courts.find(x => x.id === id);
+  try {
+    if (a === 'lancer') {
+      const r = await api('/api/c/lancer', {personnage: $('#kp').value, titre: $('#kt').value, image: $('#ki').value, clips: $$('[data-clip]').map(x => x.value.trim()).filter(Boolean),
+        loras: $('#kl').value.split(/,\s+|,(?=[a-z])/).map(x => x.trim().replace(',', '.')).filter(Boolean), adultes: $('#ka').checked, hd: $('#kh').checked, par: 'proprietaire'});
+      toast('Lancé : ' + r.id, true); document.activeElement.blur(); vue.innerHTML = '';
+    } else if (a === 'note') await api('/api/c/noter', {id, note: c.note === +el.dataset.n ? 0 : +el.dataset.n});
+    else if (a === 'garde') await api('/api/c/noter', {id, garde: !c.garde});
+    else if (a === 'avis') { await api('/api/c/noter', {id, avis: $('[data-avis]', p).value}); toast('Enregistré.', true); document.activeElement.blur(); }
+    else if (a === 'reprendre') {
+      const d = $('[data-sec="court-nouv"]'); d.open = true;
+      $('#kp').value = c.personnage; $('#kt').value = c.titre; $('#ki').value = c.image; $$('[data-clip]').forEach((x, i) => x.value = c.clips[i] || '');
+      $('#kl').value = c.loras.join(', '); $('#ka').checked = c.adultes; $('#kh').checked = c.hd; d.scrollIntoView(); return;
+    } else return;
+    await charge();
+  } catch (x) { toast(x.message || String(x)); }
+});
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.sec; if (k) try { localStorage.setItem('sec:' + k, e.target.open ? '1' : '0'); } catch (x) {} }, true);
+charge().catch(e => { vue.innerHTML = `<p class="mut">${esc(e.message || String(e))}</p>`; });
+</script></body></html>

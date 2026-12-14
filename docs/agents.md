@@ -466,11 +466,43 @@ boite de messages a trois : `proprietaire`, `bot` (l'agent), `assistant` (Claude
   - `--adultes` ajoute `nsfw` au texte. `--lora` : nom court d'une LoRA chargee (`docker compose run --rm pilot lora list`), quatre au plus.
     `--force` : force de la LoRA du personnage pour la serie ; `--peau` : LoRA en plus retirees aux N derniers pas (2 a 4).
   - 16 planches par serie au plus. Un calcul deja en cours : la serie est mise en file et part seule ; ne pas relancer.
-- `loras <personnage>` : les LoRA en plus utilisables dans une serie, sous la forme `nom:force conseillee` a passer telle quelle a `--lora`.
+- `loras` : les LoRA d'image chargees ; `loras --video` : celles de clip. Forme `nom:force conseillee`, a passer telle quelle a `--lora` ou dans une fiche de court.
 - `serie <personnage> [numero]` : chemin de chaque image de la serie et choix du proprietaire (`gardee` ou `-`). L'agent
   regarde et donne son avis au proprietaire ; il ne garde, ne supprime ni n'entraine rien.
 - Plafond : la telecommande ne lance plus rien quand la depense du jour (toutes sources) atteint 8 $. Un « REFUS : ... »
   se rapporte tel quel.
+
+## Courts : petites sequences (14/12/2026)
+Un espace simple, hors du format en cinq temps, pour essayer vite une idee : un personnage, une image de depart, puis un a
+trois clips de 5 s qui se suivent sans coupe. Page « Courts » pour le proprietaire ; l'agent passe par la telecommande.
+
+    python3 tools/girls_ai_bot.py court server/jobs/atelier/court_<nom>.json   # lancer
+    python3 tools/girls_ai_bot.py courts            # les 15 dernieres : etat, note du proprietaire
+    python3 tools/girls_ai_bot.py courts k0003      # une sequence : chemins de l'image, des clips, de la sequence, de la fiche
+    python3 tools/girls_ai_bot.py refs              # videos modeles du proprietaire et mesures de l'assistant
+
+La fiche est un fichier JSON :
+
+    {"personnage": "luz", "titre": "Canape, fin d'apres-midi", "adultes": false,
+     "image": "medium shot, eye-level, she sits on a grey sofa in a living room, late afternoon light, wearing a white shirt and jeans",
+     "clips": ["She slowly turns her head toward the window and smiles.", "She leans back into the sofa and stretches her arms."],
+     "loras": ["nom_court:0.6"]}
+
+- `image` (anglais, 900 caracteres au plus) : le cadrage, la pose, le lieu, la lumiere, ce qu'elle porte ou non. Ne pas redire
+  son physique : la fiche du personnage le porte. `adultes: true` ajoute `nsfw`.
+- `clips` : un a trois mouvements (anglais, une phrase commencant par « She », un seul geste lent par clip). Le clip 2 repart
+  de la derniere image du clip 1, le 3 de celle du 2 : la derive s'accumule, trois est le maximum.
+- `loras` : quatre au plus, image et clip melanges (le studio trie), noms lus par `loras` et `loras --video`.
+  `force` (facultatif) : force de la LoRA du personnage, sinon celle adoptee.
+- Petite taille seulement (480 x 832) depuis la telecommande ; la grande taille se lance dans la page.
+- Un calcul deja en cours : le lancement est refuse (« un calcul est deja en cours ») ; attendre, verifier par `etat`, relancer.
+- Apres coup : `courts <id>` donne les chemins. L'agent regarde l'image et les clips, lit dans `fiche.json` la note (1 a 5),
+  « garde » et l'avis du proprietaire, et s'en sert pour la fiche suivante. Il ne note pas a sa place.
+- **Videos modeles** (`refs`) : elles servent a comprendre une mise en scene (cadrage, rythme, position, lumiere). Elles ne
+  servent jamais a reproduire le visage ou le corps d'une personne reelle, et aucune de leurs images n'entre dans une
+  fabrication. Les personnages sont inventes et adultes (21 ans ou plus) ; pour en creer un : « Livrer une fiche de casting ».
+- Dans la boite, un court se designe par son identifiant et des faits neutres (« k0004 : le mouvement s'arrete a mi-clip »,
+  « visage different au clip 2 »). L'assistant ne lit pas les fiches et ne regarde pas les sequences pour adultes.
 
 ## Livrer un script a la Production
 1. **Lire le projet** : `server/data/projets/pNNNN/projet.json` (lecture seule). On y trouve le

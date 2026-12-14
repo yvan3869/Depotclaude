@@ -1,0 +1,151 @@
+"""Courts : petites sequences video simples, hors du format en cinq temps. Une fiche = un personnage, une image de depart
+(le lieu, la situation, la pose : une description), puis un a trois clips de 5 s qui se suivent sans coupe, avec les LoRA
+choisies. La fiche est ecrite par le proprietaire ou par son agent (telecommande) ; le studio fabrique et range.
+
+Donnees : data/courts/<id>/ (fiche.json, job.json, log.txt, media/). Les textes d'une fiche sont l'affaire du proprietaire
+et de son agent : l'assistant ne les lit pas (la telecommande n'affiche que des faits neutres)."""
+import json
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+CLIPS_MAX, LORAS_MAX = 3, 4
+
+
+def _c(x, n):
+    return str(x or "").strip()[:n]
+
+
+class Courts:
+    def __init__(self, data, repo, studio, atelier):
+        self.d, self.repo, self.studio, self.at = data / "courts", repo, studio, atelier
+        self.verrou = threading.Lock()
+
+    def _dir(self, cid):
+        if not re.fullmatch(r"k\d{4}", str(cid)):
+            raise ValueError("identifiant invalide")
+        d = self.d / str(cid)
+        if not d.is_dir():
+            raise FileNotFoundError(cid)
+        return d
+
+    def _lire(self, d):
+        return json.loads((d / "fiche.json").read_text(encoding="utf-8"))
+
+    def _ecrire(self, d, f):
+        (d / "fiche.json").write_text(json.dumps(f, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    # --- lancer -------------------------------------------------------------------------------------------------
+    def lancer(self, b):
+        """Fiche : {personnage, titre, image, clips: [mouvement, ...], loras: ["nom:force", ...], adultes, hd, force, par}."""
+        p = self.at.perso(_c(b.get("personnage"), 40))
+        image = _c(b.get("image"), 900).strip(" ,.")
+        clips = [x for x in (_c(y, 400) for y in b.get("clips") or []) if x][:CLIPS_MAX]
+        if not image or not clips:
+            raise ValueError("il faut une description d'image (« image ») et au moins un mouvement (« clips »)")
+        loras = [x for x in (_c(y, 80) for y in b.get("loras") or []) if re.fullmatch(r"[a-z0-9_]+(:\d(\.\d+)?)?", x)][:LORAS_MAX]
+        if len(loras) != len([y for y in b.get("loras") or [] if str(y).strip()][:LORAS_MAX]):
+            raise ValueError("LoRA : « nom_court » ou « nom_court:force » (exemple : ma_lora:0.6), quatre au plus")
+        if self.studio.running():
+            raise ValueError("un calcul est déjà en cours : attendre sa fin, puis relancer")
+        if not self.studio.can_run():
+            raise ValueError("clé RunPod absente : lancement impossible")
+        with self.verrou:
+            self.d.mkdir(parents=True, exist_ok=True)
+            cid = f"k{max([int(x.name[1:]) for x in self.d.glob('k[0-9][0-9][0-9][0-9]')] or [0]) + 1:04d}"
+            d = self.d / cid
+            (d / "media").mkdir(parents=True)
+        lp = [({"name": n, "strength": float(f)} if f else n) for n, _, f in (x.partition(":") for x in loras)]
+        char = self.at.char_override(p)
+        if b.get("force"):
+            char["lora_still_zimage_strength"] = max(0.5, min(float(b["force"]), 2.0))
+        shots = []
+        for i, m in enumerate(clips):
+            sh = {"name": f"c{i + 1}", "motion": m, "loras": lp, "seed": int(b.get("seed") or int(time.time()) % 100000)}
+            if i == 0:
+                sh["still"] = image + (", nsfw" if b.get("adultes") else "")
+            else:
+                sh["suite_de"] = f"c{i}"
+            shots.append(sh)
+        job = {"name": cid, "character": char,
+               "defaults": {"still_size": [720, 1280], "clip_size": [720, 1280] if b.get("hd") else [480, 832], "mode": "natural", "smooth": True,
+                            "grain": True, "same_seed": True, "loras": []},
+               "shots": shots}
+        (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "titre": _c(b.get("titre"), 80),
+                         "image": image, "clips": clips, "loras": loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
+        cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")]
+        self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(d / "log.txt", "w"), stderr=subprocess.STDOUT)
+        self.studio.poser(f"Court {cid}")
+        return {"id": cid, "clips": len(clips)}
+
+    # --- lire ---------------------------------------------------------------------------------------------------
+    def _etat(self, d, f):
+        try:
+            log = (d / "log.txt").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            log = ""
+        fini = "rapport :" in log
+        vid = [x.name for x in sorted((d / "media").glob("*.mp4")) if x.name != "sequence.mp4"]
+        if fini and len(vid) > 1 and not (d / "media" / "sequence.mp4").exists():  # les clips bout a bout, une fois
+            try:
+                (d / "media" / "liste.txt").write_text("".join(f"file '{x}'\n" for x in vid), encoding="utf-8")
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "liste.txt", "-c:v", "libx264", "-crf", "18",
+                                "-pix_fmt", "yuv420p", "-an", "sequence.mp4"], cwd=str(d / "media"), timeout=120, check=True)
+            except (OSError, subprocess.SubprocessError):
+                (d / "media" / "sequence.mp4").unlink(missing_ok=True)
+        m = re.search(r'"cost_usd": ([0-9.]+)', log)
+        return {"etat": "terminé" if fini and vid else "échec" if fini or "ARRET" in log else "en cours" if self.studio.running() else "interrompu",
+                "depart": next((x.name for x in sorted((d / "media").glob("*.png"))), ""), "clips_faits": vid,
+                "sequence": "sequence.mp4" if (d / "media" / "sequence.mp4").exists() else (vid[0] if len(vid) == 1 else ""),
+                "usd": float(m.group(1)) if m else 0, "suivi": [l[:160] for l in log.strip().splitlines()[-3:] if "token" not in l.lower()]}
+
+    def liste(self, textes=True):
+        out = []
+        for d in sorted(self.d.glob("k[0-9][0-9][0-9][0-9]"), reverse=True)[:80] if self.d.is_dir() else []:
+            try:
+                f = self._lire(d)
+            except (OSError, ValueError):
+                continue
+            if not textes:  # telecommande et assistant : faits neutres, aucun texte de la fiche
+                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde")} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
+            out.append(f | self._etat(d, f))
+        return out
+
+    def noter(self, b):
+        d = self._dir(b.get("id"))
+        f = self._lire(d)
+        if "note" in b:
+            f["note"] = max(0, min(int(b["note"] or 0), 5))
+        if "garde" in b:
+            f["garde"] = bool(b["garde"])
+        if "avis" in b:
+            f["avis"] = _c(b["avis"], 600)
+        self._ecrire(d, f)
+        return {"ok": True}
+
+    def fichier(self, chemin):
+        cid, _, nom = chemin.partition("/")
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}\.(png|mp4)", nom):
+            raise ValueError("nom invalide")
+        p = self._dir(cid) / "media" / nom
+        if not p.is_file():
+            raise FileNotFoundError(nom)
+        return p
+
+    # --- routes -------------------------------------------------------------------------------------------------
+    def get(self, path, q):
+        if path == "/api/c/etat":
+            ps = [{"slug": k, "nom": v.get("nom") or k} for k, v in self.at.persos().items()]
+            return {"courts": self.liste(), "personnages": ps, "occupe": self.studio.running(), "can_run": self.studio.can_run(), "clips_max": CLIPS_MAX}
+        if path == "/api/c/faits":
+            return {"courts": self.liste(textes=False), "occupe": self.studio.running()}
+        return None
+
+    def post(self, path, b):
+        f = {"/api/c/lancer": self.lancer, "/api/c/noter": self.noter}.get(path)
+        return f(b) if f else None

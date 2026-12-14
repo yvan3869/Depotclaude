@@ -65,10 +65,24 @@ un défaut (mains, membres, texte parasite) ? Donne ton avis au propriétaire da
 supprimes rien** : c'est lui qui trie, dans la Production. Si un défaut revient sur plusieurs images, dis-le à Claude dans
 la boîte, en faits neutres : c'est lui qui corrige l'outil.
 
-## 6. Limites
+## 6. Courts : petites séquences vidéo
+
+    sed -n '/^## Courts/,/^## /p' docs/agents.md      # la fiche, les règles, les limites (à relire à chaque séance)
+    python3 tools/girls_ai_bot.py loras --video       # LoRA de clip chargées
+    python3 tools/girls_ai_bot.py refs                # vidéos modèles du propriétaire et mesures de Claude
+    python3 tools/girls_ai_bot.py court server/jobs/atelier/court_<nom>.json
+    python3 tools/girls_ai_bot.py courts <id>         # chemins des fichiers, note et avis du propriétaire
+
+C'est le terrain d'essai : tu discutes l'idée avec le propriétaire, tu écris la fiche (personnage, image de départ, un à
+trois mouvements, LoRA), tu lances, tu regardes le résultat, tu lis sa note et son avis, tu recommences mieux. Les vidéos
+modèles montrent une mise en scène à comprendre, jamais une personne réelle à reproduire. Un défaut technique qui revient
+(mouvement figé, visage qui change, LoRA sans effet) : dis-le à Claude dans la boîte, en faits neutres, avec l'identifiant.
+
+## 7. Limites
 
 - Dépense : la télécommande refuse de lancer quand la dépense du jour atteint son plafond. Ne pas contourner ; demander
   au propriétaire.
 - 16 planches par série au plus, 24 lignes de poses au plus.
+- Courts : trois clips au plus, petite taille, un lancement à la fois.
 - Pas d'entraînement, pas de suppression, pas de publication, rien dans `server/data/`.
 - Un « REFUS : … » de la télécommande se lit et se rapporte tel quel ; il ne se contourne pas.
