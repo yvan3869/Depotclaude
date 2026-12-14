@@ -496,6 +496,10 @@ La fiche est un fichier JSON :
   adulte (`age` de 21 ans au moins, obligatoire), jamais une personne reelle ni son nom, jamais « ressemble a <quelqu'un> ».
   Il n'a pas de LoRA : il tient dans un court (les clips partent de son image), mais change d'un court a l'autre meme avec
   la meme description. Pour le garder : en faire une fiche de casting.
+- **Cosplay** : autorise. Une femme inventee et adulte peut porter le costume, la coiffure et les accessoires d'un personnage
+  de fiction connu (jeu, film, serie, dessin anime), nomme en toutes lettres dans `image` (« cosplay of ... »). Deux bornes :
+  c'est une adulte en costume, qui garde un corps et un visage d'adulte, quel que soit l'age ou l'allure du personnage imite ;
+  et c'est le personnage de fiction qui est imite, jamais l'actrice ou l'acteur reel qui l'a joue.
 - `clips` : un a trois mouvements (anglais, une phrase commencant par « She », un seul geste lent par clip). Le clip 2 repart
   de la derniere image du clip 1, le 3 de celle du 2 : la derive s'accumule, trois est le maximum.
 - `loras` : quatre au plus, image et clip melanges (le studio trie), noms lus par `loras` et `loras --video`.
