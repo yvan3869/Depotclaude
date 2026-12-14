@@ -130,7 +130,7 @@ class Courts:
 
     def fichier(self, chemin):
         cid, _, nom = chemin.partition("/")
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}\.(png|mp4)", nom):
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}\.(png|mp4|jpg)", nom):
             raise ValueError("nom invalide")
         p = self._dir(cid) / "media" / nom
         if nom == "planche.jpg" and not p.is_file():  # le deroule de la sequence en douze images, pour l'agent (il lit des images, pas des videos)
