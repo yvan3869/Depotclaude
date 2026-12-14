@@ -196,9 +196,23 @@ const ACT = {
     const fs = [...$('#reff').files]; if (!fs.length) return toast('Choisir une ou plusieurs vidéos.');
     for (const [i, f] of fs.entries()) {
       $('#refp').textContent = `envoi ${i + 1} sur ${fs.length}…`;
-      const r = await fetch('/api/v/depot?ext=' + encodeURIComponent((f.name.split('.').pop() || '').toLowerCase()), {method: 'POST', body: f});
-      const j = await r.json().catch(() => ({ok: false, error: 'réponse illisible (' + r.status + ')'}));
-      if (!j.ok) throw new Error(j.error || 'erreur');
+      // par morceaux de 4 Mo, chacun renvoyé jusqu'à cinq fois : une coupure du réseau ne fait pas tout recommencer
+      const ext = encodeURIComponent((f.name.split('.').pop() || '').toLowerCase()), id = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('') + 'x', PAS = 4 << 20;
+      let pos = 0, rate = 0;
+      while (pos < f.size || f.size === 0) {
+        const bout = f.slice(pos, pos + PAS), fin = pos + bout.size >= f.size;
+        $('#refp').textContent = `envoi ${i + 1} sur ${fs.length} : ${Math.round(100 * pos / (f.size || 1))} %`;
+        let j = null;
+        try {
+          const r = await fetch(`/api/v/depot?ext=${ext}&id=${id}&pos=${pos}${fin ? '&fin=1' : ''}`, {method: 'POST', body: bout});
+          j = await r.json();
+        } catch (e) { j = null; }
+        if (!j) { if (++rate > 5) throw new Error('envoi interrompu : réseau coupé. Relancer.'); await new Promise(r => setTimeout(r, 2000 * rate)); continue; }
+        if (!j.ok) throw new Error(j.error || 'erreur');
+        rate = 0;
+        if (j.ref) break;
+        pos = j.pos;
+      }
     }
     toast('Déposé.', true); await charge();
   },

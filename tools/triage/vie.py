@@ -179,6 +179,30 @@ class Vie:
             raise ValueError(f"fichier vide ou trop gros ({REF_MAX // 2**20} Mo au plus)")
         d = self.commun / "references"
         d.mkdir(parents=True, exist_ok=True)
+        ident = str((q.get("id") or [""])[0])
+        if ident:  # envoi par morceaux (reseau de telephone) : chaque morceau dit sa position, un morceau renvoye remplace le sien
+            if not re.fullmatch(r"[a-z0-9]{8,20}", ident):
+                raise ValueError("identifiant d'envoi invalide")
+            for vieux in d.glob("envoi_*.part"):
+                if vieux.stat().st_mtime < time.time() - 86400:
+                    vieux.unlink(missing_ok=True)
+            part, pos = d / f"envoi_{ident}.part", int((q.get("pos") or ["0"])[0])
+            taille = part.stat().st_size if part.exists() else 0
+            if pos > taille or pos + n > REF_MAX:
+                flux.read(n)
+                return {"pos": taille, "repris": True}
+            bloc = flux.read(n)
+            if len(bloc) != n:
+                raise ValueError("envoi interrompu")
+            with open(part, "r+b" if part.exists() else "wb") as o:
+                o.truncate(pos)
+                o.seek(pos)
+                o.write(bloc)
+            if not (q.get("fin") or [""])[0]:
+                return {"pos": pos + n}
+            k = max([int(m.group(1)) for p in d.glob("ref_*.*") if (m := re.match(r"ref_(\d+)\.", p.name))] or [0]) + 1
+            part.replace(d / f"ref_{k:03d}.{ext}")
+            return {"ref": f"ref_{k:03d}.{ext}"}
         k = max([int(m.group(1)) for p in d.glob("ref_*.*") if (m := re.match(r"ref_(\d+)\.", p.name))] or [0]) + 1
         f, tmp = d / f"ref_{k:03d}.{ext}", d / f"ref_{k:03d}.tmp"
         try:
