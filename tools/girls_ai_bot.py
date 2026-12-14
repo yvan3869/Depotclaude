@@ -89,6 +89,11 @@ def c_clore(a):
     print(f"{a.id} classe")
 
 
+def derniere(d):
+    """Numero de la derniere serie, d'apres les noms des images (c_<serie>_<nn>.png). Les reglages des series ne sont jamais affiches."""
+    return max([int(x["nom"].split("_")[1]) for x in d.get("planches") or [] if x["nom"].startswith("c_")] or [0])
+
+
 def c_planches(a):
     j, _ = depense()
     if j >= PLAFOND_BOT:
@@ -105,13 +110,13 @@ def c_planches(a):
     if r.get("file"):
         print(f"{r['file']}. Son numero de serie sera le dernier quand elle aura tourne.")
     else:
-        print(f"serie {appel(f'/api/a/b?slug={a.slug}').get('series')} lancee")
+        print(f"serie lancee : la precedente etait la {derniere(appel(f'/api/a/b?slug={a.slug}'))}")
     print(f"suivre : python3 tools/girls_ai_bot.py etat ; puis : python3 tools/girls_ai_bot.py serie {a.slug}")
 
 
 def c_serie(a):
     d = appel(f"/api/a/b?slug={a.slug}")
-    n = a.numero or d.get("series")
+    n = a.numero or derniere(d)
     L = [x for x in d.get("planches") or [] if x["nom"].startswith(f"c_{n}_")]
     print(f"serie {n} : {len(L)} image(s), {sum(1 for x in L if x['garde'])} gardee(s) par le proprietaire" + (" ; calcul en cours" if d.get("occupe") else ""))
     for x in L:
