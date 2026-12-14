@@ -320,6 +320,7 @@ def make_handler(t: Triage, token: str):
     vie = Vie(t.root.parent, studio.repo, studio, at)
     from courts import Courts
     courts = Courts(t.root.parent, studio.repo, studio, at)
+    courts.prevenir = vie.boite_dire
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass

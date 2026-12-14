@@ -23,6 +23,7 @@ class Courts:
     def __init__(self, data, repo, studio, atelier):
         self.d, self.repo, self.studio, self.at = data / "courts", repo, studio, atelier
         self.verrou = threading.Lock()
+        self.prevenir = None  # depot d'un message dans la boite (branche par triage.py)
 
     def _dir(self, cid):
         if not re.fullmatch(r"k\d{4}", str(cid)):
@@ -114,6 +115,18 @@ class Courts:
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
         self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(d / "log.txt", "w"), stderr=subprocess.STDOUT)
         self.studio.poser(f"Court {cid}")
+        if _c(b.get("par"), 20) == "bot" and self.prevenir:  # l'agent n'attend pas devant le calcul : il est prevenu (et sonne) a la fin
+            def fin(proc=self.studio.proc):
+                try:
+                    proc.wait()
+                    e = self._etat(d, self._lire(d))
+                    quoi = f"epreuves, {len(e['images'])} image(s) sur {n_ep}" if n_ep else f"{len(e['clips_faits'])} clip(s) sur {len(clips)}"
+                    self.prevenir({"de": "assistant", "pour": "bot", "sujet": f"{cid} : calcul fini (message automatique)",
+                                   "texte": f"{cid} : {e['etat']} ({quoi}). Regarde le resultat : python3 tools/girls_ai_bot.py courts {cid} . Puis montre-le au proprietaire "
+                                            "dans votre conversation, avec ton avis, et attends sa reponse avant toute suite. Un echec ou un defaut technique : ecris-le a l'assistant ici. Classe ce message."})
+                except Exception:
+                    pass
+            threading.Thread(target=fin, daemon=True).start()
         return {"id": cid, "clips": len(clips), "epreuves": n_ep}
 
     # --- lire ---------------------------------------------------------------------------------------------------
