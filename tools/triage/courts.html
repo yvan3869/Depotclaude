@@ -15,7 +15,7 @@
 <main id="vue"></main>
 <script src="/ui.js"></script>
 <script>
-let E = null, DEP = '';
+let E = null, DEP = '', BIB = null;
 const vue = $('#vue');
 async function charge() {
   const saisie = document.activeElement && ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
@@ -42,9 +42,11 @@ function rendre() {
   const o = (k, d) => ((plie(k) === null ? d : plie(k) === '1') ? ' open' : '');
   vue.innerHTML = `<details class="sec" data-sec="court-nouv"${o('court-nouv', false)}><summary><span class="n">1</span>Nouvelle séquence</summary>
       <div class="mut">Une petite séquence simple : un personnage, une image de départ, puis un à ${E.clips_max} clips de 5 secondes qui se suivent sans coupe. Votre bot peut remplir et lancer ces fiches lui-même ; vous pouvez aussi le faire ici.</div>
-      ${DEP ? `<p class="row"><span class="badge v">Départ : épreuve ${esc(DEP)}</span><span class="mut">Le personnage et l'image viennent de cette épreuve : il ne reste qu'à écrire les mouvements.</span><button class="s" data-a="sansdep">${ic('fermer')}Annuler</button></p>` : ''}
+      ${DEP ? `<p class="row"><span class="badge v">Départ : ${esc(DEP)}</span><span class="mut">Le personnage et l'image de départ sont déjà choisis : il ne reste qu'à écrire les mouvements.</span><button class="s" data-a="sansdep">${ic('fermer')}Annuler</button></p>` : ''}
       ${DEP ? `<label>Moteur du clip<select id="km"><option value="wan">Wan 2.2 (habituel, sans son, LoRA de clip)</option><option value="h3">MiniMax H3 (essai : avec son, sans LoRA, deux mouvements au plus)</option></select>${aide('MiniMax H3 fabrique l\'image et le son ensemble, en un seul clip de 5 secondes par mouvement. Il ne lit pas nos LoRA. Environ 0,15 à 0,30 $, 8 à 12 minutes.')}</label>
       <label>Son voulu (anglais, MiniMax H3 seulement, facultatif)<input id="ks" maxlength="300" placeholder="soft room ambience, her breathing, no music"></label>` : ''}
+      ${BIB ? `<div class="panel"><div class="row"><b>Ses images gardées (${BIB.L.length})</b><button class="s" data-a="bibferme">${ic('fermer')}Fermer</button></div>
+        <div class="epr">${BIB.L.map(n => `<div><img alt="" loading="lazy" src="/afile/perso-${esc(BIB.slug)}/${esc(n)}"><button class="s" data-a="bibchoix" data-n="${esc(n)}">${ic('lancer')}Animer</button></div>`).join('') || '<p class="mut">Aucune image gardée pour ce personnage.</p>'}</div></div>` : ''}
       <label>Personnage<select id="kp">${E.personnages.map(p => `<option value="${esc(p.slug)}">${esc(p.nom)}</option>`).join('')}</select></label>
       <label>Titre (pour s'y retrouver)<input id="kt" maxlength="80"></label>
       <label>Image de départ (anglais)<textarea id="ki" rows="3"></textarea>${aide('Le cadrage, la pose, le lieu, la lumière, ce qu\'elle porte. Son physique n\'est pas à redire : sa fiche le porte.')}</label>
@@ -52,6 +54,7 @@ function rendre() {
       <label>LoRA (noms courts, séparés par une virgule ; force après deux-points)<input id="kl" placeholder="nom_court:0.6, autre_nom">${aide('Les noms se lisent dans Matériel, « Chargées ». Image et vidéo mélangées : le studio trie. Quatre au plus.')}</label>
       <div class="row"><label class="c"><input type="checkbox" id="ka">Pour adultes</label><label class="c"><input type="checkbox" id="kh">Grande taille (quatre fois plus cher)</label></div>
       <div class="acts"><div class="act"><button class="p" data-a="lancer"${E.occupe || !E.can_run ? ' disabled' : ''}>${ic('lancer')}Lancer</button>
+        <button class="s" data-a="bib"${DEP ? ' disabled' : ''}>${ic('image')}Partir d'une image qu'elle a déjà</button>
         <button class="s" data-a="epreuves"${E.occupe || !E.can_run || DEP ? ' disabled' : ''}>${ic('image')}Épreuves d'abord (4 images)</button>
         <span class="mut">${E.occupe ? 'Un calcul est en cours : attendre sa fin.' : !E.can_run ? 'Clé RunPod absente.' : 'Séquence : environ 0,05 à 0,15 $ en petite taille, 5 à 10 minutes. Épreuves : quatre images de départ sans vidéo (environ 0,05 $, 3 à 5 minutes), puis « Animer » sous celle qui vous plaît.'}</span></div></div></details>
     <details class="sec" data-sec="court-liste"${o('court-liste', true)}><summary><span class="n">2</span>Séquences<small>${E.courts.length}</small></summary>
@@ -63,6 +66,9 @@ document.addEventListener('click', async e => {
   try {
     if (a === 'animer') { DEP = id + '/' + el.dataset.n; rendre(); const d = $('[data-sec="court-nouv"]'); d.open = true; $('#kt').value = c.titre; $('#kl').value = c.loras.join(', '); d.scrollIntoView(); return; }
     if (a === 'sansdep') { DEP = ''; rendre(); return; }
+    if (a === 'bib') { const slug = $('#kp').value, d = await api('/api/a/b?slug=' + encodeURIComponent(slug)); BIB = {slug, L: (d.planches || []).filter(x => x.garde).map(x => x.nom).reverse().slice(0, 120)}; rendre(); $('#kp').value = slug; return; }
+    if (a === 'bibferme') { BIB = null; rendre(); return; }
+    if (a === 'bibchoix') { DEP = BIB.slug + '/' + el.dataset.n.replace('.png', ''); BIB = null; rendre(); $('[data-sec="court-nouv"]').scrollIntoView(); return; }
     if (a === 'lancer' || a === 'epreuves') {
       const r = await api('/api/c/lancer', {epreuves: a === 'epreuves' ? 4 : 0, depart: a === 'lancer' ? DEP : '', moteur: DEP && $('#km') ? $('#km').value : 'wan', son: DEP && $('#ks') ? $('#ks').value : '', personnage: $('#kp').value, titre: $('#kt').value, image: $('#ki').value, clips: $$('[data-clip]').map(x => x.value.trim()).filter(Boolean),
         loras: $('#kl').value.split(/,\s+|,(?=[a-z])/).map(x => x.trim().replace(',', '.')).filter(Boolean), adultes: $('#ka').checked, hd: $('#kh').checked, par: 'proprietaire'});

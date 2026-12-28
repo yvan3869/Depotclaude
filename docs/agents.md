@@ -531,6 +531,9 @@ La fiche est un fichier JSON :
   Pas besoin de fiche de casting ni de planches pour cela : les epreuves marchent pour un personnage du casting comme pour
   un personnage libre. Dans les epreuves, seules les LoRA d'image de `loras` agissent ; les LoRA de clip se mettent dans
   la fiche qui anime.
+- **Partir d'une image deja faite** : `"depart": "luz/c_131_03"` anime une image de la bibliotheque d'un personnage du casting
+  (ses planches ; noms et chemins par `serie <personnage> [numero]`), sans refaire d'epreuves. Le personnage vient du chemin ;
+  `image` n'est pas a remplir. Choisir de preference une image que le proprietaire a gardee, et lui dire laquelle.
 - **Moteur MiniMax H3 (essai, 28/12/2026)** : dans la fiche qui anime une epreuve, `"moteur": "h3"` fait calculer le clip par
   MiniMax H3 au lieu de Wan 2.2 : image et son ensemble, un seul clip de 5 s par mouvement (deux mouvements au plus, soit 10 s),
   480 x 832. `"son": "..."` (anglais, facultatif) dit le son voulu (ambiance, respiration, une phrase dite entre guillemets).

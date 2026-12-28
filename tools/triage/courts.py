@@ -45,15 +45,25 @@ class Courts:
         """Fiche : {personnage, titre, image, clips: [mouvement, ...], loras: ["nom:force", ...], adultes, hd, force, par}."""
         src = None
         if b.get("depart"):  # animer une epreuve : "k0007/2" = la deuxieme image du court k0007 ; personnage et image viennent de sa fiche
-            m = re.fullmatch(r"(k\d{4})/(\d)", _c(b.get("depart"), 12))
-            if not m:
-                raise ValueError("« depart » : identifiant des épreuves, une barre, numéro de l'image (exemple : k0007/2)")
-            fs = self._lire(self._dir(m.group(1)))
-            src = Path("courts") / m.group(1) / "media" / f"{m.group(1)}_e{m.group(2)}.png"
-            if not fs.get("epreuves") or not (self.d.parent / src).is_file():
-                raise ValueError(f"« depart » : l'épreuve {m.group(0)} n'existe pas")
-            b = {**b, "personnage": fs.get("personnage"), "libre": fs.get("libre"), "image": fs.get("image"), "adultes": fs.get("adultes"),
-                 "force": fs.get("force"), "epreuves": 0}
+            mb = re.fullmatch(r"([a-z0-9_]{1,40})/(c_\d{1,4}_\d{1,3})", _c(b.get("depart"), 60))
+            if mb:  # une image deja faite de la bibliotheque d'un personnage du casting (ses planches) : "luz/c_131_03"
+                self.at.perso(mb.group(1))
+                src = Path("personnages") / mb.group(1) / f"{mb.group(2)}.png"
+                if not (self.d.parent / src).is_file():
+                    raise ValueError(f"« depart » : l'image {mb.group(0)} n'existe pas")
+                b = {**b, "personnage": mb.group(1), "libre": None, "image": "photo of her", "epreuves": 0}
+            m = None if mb else re.fullmatch(r"(k\d{4})/(\d)", _c(b.get("depart"), 12))
+            if mb:
+                pass
+            elif not m:
+                raise ValueError("« depart » : une épreuve (exemple : k0007/2) ou une image de la bibliothèque d'un personnage (exemple : luz/c_131_03)")
+            if m:
+              fs = self._lire(self._dir(m.group(1)))
+              src = Path("courts") / m.group(1) / "media" / f"{m.group(1)}_e{m.group(2)}.png"
+              if not fs.get("epreuves") or not (self.d.parent / src).is_file():
+                  raise ValueError(f"« depart » : l'épreuve {m.group(0)} n'existe pas")
+              b = {**b, "personnage": fs.get("personnage"), "libre": fs.get("libre"), "image": fs.get("image"), "adultes": fs.get("adultes"),
+                   "force": fs.get("force"), "epreuves": 0}
         try:
             n_ep = max(0, min(int(b.get("epreuves") or 0), EPREUVES_MAX))
         except (TypeError, ValueError):
@@ -76,7 +86,7 @@ class Courts:
         moteur = "h3" if _c(b.get("moteur"), 10) == "h3" else "wan"
         if moteur == "h3":  # MiniMax H3 (essai) : un seul clip avec son, 5 s par mouvement, depuis une epreuve ; modele pose sur le disque temporaire du pod
             if not src:
-                raise ValueError("MiniMax H3 : il anime une épreuve. Faire d'abord des épreuves, puis « Animer » sous celle qui est choisie")
+                raise ValueError("MiniMax H3 : il anime une image existante. Choisir une épreuve (« Animer ») ou une image de la bibliothèque du personnage")
             clips = clips[:2]
         if n_ep:
             clips = []
@@ -118,13 +128,17 @@ class Courts:
         son = _c(b.get("son"), 300)
         if moteur == "h3":
             shutil.copy(self.d.parent / src, d / "media" / f"{cid}_c1.png")
+            import struct
+            pw, ph = struct.unpack(">II", (d / "media" / f"{cid}_c1.png").read_bytes()[16:24])  # le clip garde les proportions de l'image de depart, pour environ 0,4 million de points
+            lw = max(256, min(round((399360 * pw / ph) ** 0.5 / 32) * 32, 1024))
+            lh = max(256, min(round(399360 / lw / 32) * 32, 1024))
             texte = ("Natural smartphone video. The person from <Picture 1>, same place, same light.\n\nTimeline:\n"
                      + "\n".join(f"[{5 * i}s-{5 * i + 5}s] {m}" for i, m in enumerate(clips))
                      + f"\n\nAudio: {son or 'natural ambience of the place, no music'}")
-            (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "image": f"{cid}_c1.png", "prompt": texte, "largeur": 480, "hauteur": 832, "secondes": 5 * len(clips),
+            (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "image": f"{cid}_c1.png", "prompt": texte, "largeur": lw, "hauteur": lh, "secondes": 5 * len(clips),
                                                         "turbo": not b.get("lent"), "graine": int(b.get("seed") or int(time.time()) % 100000)}], ensure_ascii=False), encoding="utf-8")
         self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
-                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 12) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 60) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
         if moteur == "h3":
