@@ -1076,3 +1076,11 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Premier releve : au moins 100 LoRA pour MiniMax H3, dont 84 marquees pour adultes, 13 sorties depuis un mois.
 - Sonnette : la fin du tour de l'agent est envoyee au proprietaire (`--deliver`) ; l'agent est prevenu a la fin de ses courts
   (non essaye : attend son prochain lancement).
+- 28/12/2026, MiniMax H3 : licence officielle lue (territoires exclus : UE, Royaume-Uni, Etats-Unis, Coree du Sud ; une licence peut
+  etre demandee a MiniMax). Le proprietaire dit avoir recu l'accord de MiniMax ce jour (« c'est ok ») : essais autorises par lui.
+  LTX-2.5 : licence communautaire (gratuite sous 10 M$ de revenus), depot protege par un accord a cliquer sur Hugging Face.
+  Tailles mesurees (versions legeres) : H3 environ 42 Go, LTX-2.5 environ 40 Go ; volume : 17 Go libres. `train_models` non efface :
+  il porte le modele de base de l'entrainement Z-Image (12 Go, retelecharge tout seul s'il manque) et un encodeur inutilise (11 Go).
+- Cartes RunPod relevees le 28/12 (prix a l'heure, nuage securise) : PRO 4500 Blackwell 32 Go 0,72 ; RTX 4090 24 Go 0,89 ; RTX 5090
+  32 Go 1,39 (inchanges) ; PRO 4000 Blackwell 24 Go 0,57 ; PRO 5000 Blackwell 48 Go 0,96 ; A6000 48 Go 0,69 ; PRO 6000 Blackwell 96 Go
+  2,69. Volume reseau : 0,09 $ par Go et par mois a EU-RO-1.
