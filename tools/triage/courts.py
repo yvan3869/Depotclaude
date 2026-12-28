@@ -87,7 +87,7 @@ class Courts:
         if moteur == "h3":  # MiniMax H3 (essai) : un seul clip avec son, 5 s par mouvement, depuis une epreuve ; modele pose sur le disque temporaire du pod
             if not src:
                 raise ValueError("MiniMax H3 : il anime une image existante. Choisir une épreuve (« Animer ») ou une image de la bibliothèque du personnage")
-            clips = clips[:2]
+            clips = clips[:3]  # 15 s : la limite de ce que le modele a appris (124 a 362 images)
         if n_ep:
             clips = []
         if not image or not (clips or n_ep):

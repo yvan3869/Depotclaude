@@ -535,7 +535,7 @@ La fiche est un fichier JSON :
   (ses planches ; noms et chemins par `serie <personnage> [numero]`), sans refaire d'epreuves. Le personnage vient du chemin ;
   `image` n'est pas a remplir. Choisir de preference une image que le proprietaire a gardee, et lui dire laquelle.
 - **Moteur MiniMax H3 (essai, 28/12/2026)** : dans la fiche qui anime une epreuve, `"moteur": "h3"` fait calculer le clip par
-  MiniMax H3 au lieu de Wan 2.2 : image et son ensemble, un seul clip de 5 s par mouvement (deux mouvements au plus, soit 10 s),
+  MiniMax H3 au lieu de Wan 2.2 : image et son ensemble, un seul clip de 5 s par mouvement (trois mouvements au plus, soit 15 s, la limite apprise par le modele),
   480 x 832. `"son": "..."` (anglais, facultatif) dit le son voulu (ambiance, respiration, une phrase dite entre guillemets).
   Il n'anime qu'une epreuve (`depart` obligatoire) et ne lit pas les LoRA du studio (`loras` est ignore). `"lent": true` : 20 pas au
   lieu de 8 (deux fois plus long). Le modele est pose sur le disque temporaire du pod a chaque lancement : compter 8 a 12 minutes
