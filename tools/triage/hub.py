@@ -276,6 +276,33 @@ class Hub:
                                           "avant": avant.get("loras"), "avant_t": v.get("t")})
             except RuntimeError as e:
                 err.append(f"{base} : {e}")
+        # Modeles de base : (1) sur quels modeles portent les 200 dernieres LoRA de Civitai (un nom jamais vu = un modele qui demarre) ;
+        # (2) derniers depots de Comfy-Org sur Hugging Face (un modele qui y arrive tourne dans ComfyUI sans bricolage).
+        bases_vues = dict(v.get("bases_vues") or {})
+        try:
+            cpt, cur = {}, ""
+            for _ in range(2):
+                r = _get("https://civitai.com/api/v1/models?" + urllib.parse.urlencode([("types", "LORA"), ("sort", "Newest"), ("limit", "100"), ("nsfw", "true")] + ([("cursor", cur)] if cur else [])), tok)
+                for m in r.get("items") or []:
+                    b = str((m.get("modelVersions") or [{}])[0].get("baseModel") or "?")[:40]
+                    cpt[b] = cpt.get(b, 0) + 1
+                cur = str((r.get("metadata") or {}).get("nextCursor") or "")
+                if not cur:
+                    break
+            ici = {b for d in FAMILLES.values() for b in d["civitai"]}
+            for b in cpt:
+                bases_vues.setdefault(b, 0 if not v.get("bases_vues") else now)
+            out["bases"] = [{"base": b, "n": n, "studio": b in ici, "nouveau": bool(bases_vues[b]) and bases_vues[b] > now - 14 * 86400}
+                            for b, n in sorted(cpt.items(), key=lambda x: -x[1])][:15]
+        except RuntimeError as e:
+            err.append(f"modèles de base : {e}")
+        try:
+            r = _get("https://huggingface.co/api/models?author=Comfy-Org&sort=createdAt&direction=-1&limit=10")
+            out["comfy"] = [{"nom": str(x.get("id") or "")[:80], "date": str(x.get("createdAt") or "")[:10], "page": f"https://huggingface.co/{x.get('id')}",
+                             "nouveau": str(x.get("createdAt") or "")[:10] >= time.strftime("%Y-%m-%d", time.gmtime(now - 14 * 86400))} for x in r if isinstance(x, dict)]
+        except RuntimeError as e:
+            err.append(f"Comfy-Org : {e}")
+        out["bases_vues"] = bases_vues
         out["erreurs"], out["vus"] = err, {k: t for k, t in vus.items() if not t or t > now - 60 * 86400}
         if out["loras"] or out["complets"]:
             f.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
@@ -545,7 +572,7 @@ class Hub:
             return self.origine(str((q.get("name") or [""])[0])[:120])
         if path == "/api/h/veille":
             v = self.veille_auto(frais=bool((q.get("frais") or [""])[0]))
-            return {k: x for k, x in v.items() if k != "vus"} | {"familles": {k: d["label"] for k, d in FAMILLES.items()}}
+            return {"bases": [], "comfy": []} | {k: x for k, x in v.items() if k not in ("vus", "bases_vues")} | {"familles": {k: d["label"] for k, d in FAMILLES.items()}}
         if path == "/api/h/chercher":
             return self.chercher(q)
         return None

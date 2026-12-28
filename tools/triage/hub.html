@@ -196,6 +196,11 @@ function vueVeille() {
       <button class="s" data-a="veilleFrais">${ic('refaire')}Refaire maintenant</button></div>
     ${V.erreurs.length ? `<p class="avt">${esc(V.erreurs.join(' ; '))}</p>` : ''}
     ${V.surveilles.map(s => `<p><b>${esc(s.base)}</b> (modèle que le studio n'a pas) : ${s.plafond ? 'au moins ' : ''}${s.loras} LoRA, dont ${s.adultes} pour adultes ; ${s.mois} sorties depuis un mois${s.avant != null && s.avant !== s.loras ? ` (${s.avant} au relevé précédent)` : ''}.</p>`).join('')}
+    <details class="pli"${V.bases.some(x => x.nouveau) || V.comfy.some(x => x.nouveau) ? ' open' : ''}><summary>Modèles de base (${V.bases.filter(x => x.nouveau).length + V.comfy.filter(x => x.nouveau).length} nouveauté(s))</summary>
+      <p class="mut">Sur quels modèles portent les 200 dernières LoRA publiées : là où les créateurs travaillent en ce moment. Un nom marqué « nouveau » est un modèle qui démarre.</p>
+      <p>${V.bases.map(x => `${x.nouveau ? '<span class="badge v">nouveau</span> ' : ''}${x.studio ? '<b>' + esc(x.base) + '</b> (chez nous)' : esc(x.base)} : ${x.n}`).join(' · ')}</p>
+      <p class="mut">Derniers modèles rendus utilisables dans ComfyUI (dépôts Comfy-Org) : un modèle qui arrive ici peut tourner sur notre RunPod sans bricolage. « nouveau » : moins de quatorze jours.</p>
+      <p>${V.comfy.map(x => `${x.nouveau ? '<span class="badge v">nouveau</span> ' : ''}<a href="${esc(x.page)}" target="_blank" rel="noopener">${esc(x.nom.replace('Comfy-Org/', ''))}</a> (${esc(x.date)})`).join(' · ')}</p></details>
     ${Object.entries(V.loras).map(([k, L]) => `<details class="pli"${L.some(x => x.nouveau) ? ' open' : ''}><summary>LoRA récentes : ${esc(V.familles[k] || k)} (${L.filter(x => x.nouveau).length} nouvelle(s) sur ${L.length})</summary><table>${L.map(x => ligneV(x, true)).join('')}</table></details>`).join('')}
     <details class="pli"${V.complets.some(x => x.nouveau) ? ' open' : ''}><summary>Modèles complets Wan 2.2 (${V.complets.filter(x => x.nouveau).length} nouveau(x) sur ${V.complets.length})</summary>
       <p class="mut">Un modèle complet remplace le Wan du studio au lieu de s'y ajouter. Trop gros pour « Retenir » : si l'un vous tente, dites-le à l'assistant, qui vérifie la place et fait un essai comparé.</p><table>${V.complets.map(x => ligneV(x, false)).join('')}</table></details>`;

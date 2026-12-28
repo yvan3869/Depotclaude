@@ -135,6 +135,8 @@ def c_veille(a):
     print(f"releve du {time.strftime('%d/%m %H:%M', time.localtime(v['t']))} (refait toutes les douze heures) ; « NOUVEAU » : apparu depuis moins de trois jours")
     for s in v["surveilles"]:
         print(f"{s['base']} (modele que le studio n'a pas) : {'au moins ' if s['plafond'] else ''}{s['loras']} LoRA, dont {s['adultes']} pour adultes ; {s['mois']} sorties depuis un mois")
+    print("modeles de base, d'apres les 200 dernieres LoRA publiees : " + " ; ".join(f"{'NOUVEAU ' if x['nouveau'] else ''}{x['base']} {x['n']}{' (au studio)' if x['studio'] else ''}" for x in v["bases"]))
+    print("derniers modeles utilisables dans ComfyUI (Comfy-Org) : " + " ; ".join(f"{'NOUVEAU ' if x['nouveau'] else ''}{x['nom'].replace('Comfy-Org/', '')} ({x['date']})" for x in v["comfy"]))
     def ligne(x):
         return (f"  {'NOUVEAU ' if x['nouveau'] else ''}{x['titre']} | {x['auteur']} | {x['date']} | {x['mo']} Mo | {x['telechargements']} telech."
                 f"{' | adultes' if x['adulte'] else ''}{' | deja retenue' if x.get('retenue') else ''} | {x['page']}")
