@@ -214,7 +214,8 @@ class Vie:
             raise ValueError("vidéo attendue : " + ", ".join(REF_EXT))
         if not 0 < n <= REF_MAX:
             raise ValueError(f"fichier vide ou trop gros ({REF_MAX // 2**20} Mo au plus)")
-        d = self.commun / "references"
+        mouv = str((q.get("genre") or [""])[0]) == "mouvement"  # video modele de mouvement des Courts : fabriquee par le proprietaire, personnage invente
+        pref, d = ("mouv", self.commun.parent / "courts" / "mouvements") if mouv else ("ref", self.commun / "references")
         d.mkdir(parents=True, exist_ok=True)
         ident = str((q.get("id") or [""])[0])
         if ident:  # envoi par morceaux (reseau de telephone) : chaque morceau dit sa position, un morceau renvoye remplace le sien
@@ -237,11 +238,11 @@ class Vie:
                 o.write(bloc)
             if not (q.get("fin") or [""])[0]:
                 return {"pos": pos + n}
-            k = max([int(m.group(1)) for p in d.glob("ref_*.*") if (m := re.match(r"ref_(\d+)\.", p.name))] or [0]) + 1
-            part.replace(d / f"ref_{k:03d}.{ext}")
-            return {"ref": f"ref_{k:03d}.{ext}"}
-        k = max([int(m.group(1)) for p in d.glob("ref_*.*") if (m := re.match(r"ref_(\d+)\.", p.name))] or [0]) + 1
-        f, tmp = d / f"ref_{k:03d}.{ext}", d / f"ref_{k:03d}.tmp"
+            k = max([int(m.group(1)) for p in d.glob(f"{pref}_*.*") if (m := re.match(pref + r"_(\d+)\.", p.name))] or [0]) + 1
+            part.replace(d / f"{pref}_{k:03d}.{ext}")
+            return {"ref": f"{pref}_{k:03d}.{ext}"}
+        k = max([int(m.group(1)) for p in d.glob(f"{pref}_*.*") if (m := re.match(pref + r"_(\d+)\.", p.name))] or [0]) + 1
+        f, tmp = d / f"{pref}_{k:03d}.{ext}", d / f"{pref}_{k:03d}.tmp"
         try:
             with open(tmp, "wb") as o:
                 reste = n

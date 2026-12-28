@@ -540,8 +540,9 @@ La fiche est un fichier JSON :
   plus), le son par `son`. Pas de `depart` ni de `loras`. Choisir des images qui montrent le personnage sous plusieurs angles
   (face, gros plan du visage, profil ou dos, corps entier) : c'est ce que le modele sait d'elle. Facultatif : `"format": "large"`
   (832 x 480 au lieu de 480 x 832), `"fidele": true` (references lues en grand : plus ressemblant, plus lent), `"rapide": true`
-  (4 pas : trois fois plus rapide, image moins propre ; par defaut 20 pas), `"mouvement": "k0015"` (un court termine du studio
-  sert de video modele du mouvement ; jamais une video venue d'ailleurs ; pas encore verifie). Compter 6 minutes de calcul
+  (4 pas : trois fois plus rapide, image moins propre ; par defaut 20 pas), `"mouvement": "k0015"` ou `"mouvement": "mouv_001"` (video modele du mouvement : un court termine du studio, ou une video
+  que le proprietaire a fabriquee lui-meme avec un personnage invente et deposee dans la page Courts ; la commande `courts`
+  les liste ; jamais une vraie personne filmee ni une video venue d'ailleurs). Compter 6 minutes de calcul
   par tranche de 5 s, plus 4 minutes de mise en route ; 0,15 a 0,40 $. Verifie en tous publics par l'assistant (trois images,
   un tour complet sur elle-meme : le personnage reste reconnaissable) ; l'adulte est a juger par le proprietaire.
 - **Moteur MiniMax H3 (essai, 28/12/2026)** : dans la fiche qui anime une epreuve, `"moteur": "h3"` fait calculer le clip par

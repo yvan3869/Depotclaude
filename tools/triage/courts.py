@@ -74,10 +74,10 @@ class Courts:
             if not refs or src:
                 raise ValueError("« refs » : une à neuf images, et pas de « depart » en même temps")
             if b.get("mouvement"):  # video modele du mouvement : un clip fabrique par le studio lui-meme (un court termine), jamais une video venue d'ailleurs
-                mm = re.fullmatch(r"k\d{4}", _c(b.get("mouvement"), 8))
-                mouv = mm and next(iter(sorted((self.d / mm.group(0) / "media").glob(f"{mm.group(0)}_c*.mp4"))), None)
+                mm = re.fullmatch(r"k\d{4}|mouv_\d{3}", _c(b.get("mouvement"), 8))
+                mouv = mm and next(iter(sorted((self.d / "mouvements").glob(f"{mm.group(0)}.*") if mm.group(0)[0] == "m" else (self.d / mm.group(0) / "media").glob(f"{mm.group(0)}_c*.mp4"))), None)
                 if not mouv:
-                    raise ValueError("« mouvement » : l'identifiant d'un court terminé du studio (exemple : k0015)")
+                    raise ValueError("« mouvement » : un court terminé du studio (exemple : k0015) ou une vidéo de mouvement déposée par le propriétaire (exemple : mouv_001)")
             b = {**b, "personnage": refs[0].parts[1], "libre": None, "moteur": "h3", "epreuves": 0}
         try:
             n_ep = max(0, min(int(b.get("epreuves") or 0), EPREUVES_MAX))
@@ -147,7 +147,9 @@ class Courts:
                 shutil.copy(self.d.parent / r, d / "media" / f"{cid}_r{i + 1}.png")
                 joints.append(d / "media" / f"{cid}_r{i + 1}.png")
             if mouv:
-                shutil.copy(mouv, d / f"{cid}_mouvement.mp4")
+                # mise au format attendu par le modele : 24 images par seconde, 15 s au plus, sans son, grand cote de 832 points
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mouv), "-t", "15", "-an", "-r", "24", "-vf", "scale=832:832:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                                "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(d / f"{cid}_mouvement.mp4")], check=True, timeout=300)
                 joints.append(d / f"{cid}_mouvement.mp4")
             large = _c(b.get("format"), 10) == "large"
             qui = "The person from " + (" and ".join(f"<Picture {i + 1}>" for i in range(len(refs))) if len(refs) < 3 else ", ".join(f"<Picture {i + 1}>" for i in range(len(refs) - 1)) + f" and <Picture {len(refs)}>")
@@ -172,7 +174,7 @@ class Courts:
             (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "image": f"{cid}_c1.png", "prompt": texte, "largeur": lw, "hauteur": lh, "secondes": 5 * len(clips),
                                                         "turbo": not b.get("lent"), "graine": int(b.get("seed") or int(time.time()) % 100000)}], ensure_ascii=False), encoding="utf-8")
         self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
-                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 60) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "refs": [f"{x.parts[1]}/{x.stem}" for x in refs], "mouvement": _c(b.get("mouvement"), 8) if mouv else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 60) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "refs": [f"{x.parts[1]}/{x.stem}" for x in refs], "mouvement": _c(b.get("mouvement"), 8) if mouv else "", "format": "large" if _c(b.get("format"), 10) == "large" else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
         if moteur == "h3":
@@ -266,12 +268,16 @@ class Courts:
         return p
 
     # --- routes -------------------------------------------------------------------------------------------------
+    def mouvements(self):
+        d = self.d / "mouvements"
+        return [{"nom": x.stem, "mo": round(x.stat().st_size / 2**20, 1)} for x in sorted(d.glob("mouv_*.*"))] if d.is_dir() else []
+
     def get(self, path, q):
         if path == "/api/c/etat":
             ps = [{"slug": k, "nom": v.get("nom") or k} for k, v in self.at.persos().items()]
-            return {"courts": self.liste(), "personnages": ps, "occupe": self.studio.running(), "can_run": self.studio.can_run(), "clips_max": CLIPS_MAX, "epreuves_max": EPREUVES_MAX}
+            return {"courts": self.liste(), "personnages": ps, "occupe": self.studio.running(), "can_run": self.studio.can_run(), "clips_max": CLIPS_MAX, "epreuves_max": EPREUVES_MAX, "mouvements": self.mouvements()}
         if path == "/api/c/faits":
-            return {"courts": self.liste(textes=False), "occupe": self.studio.running()}
+            return {"courts": self.liste(textes=False), "occupe": self.studio.running(), "mouvements": self.mouvements()}
         return None
 
     def post(self, path, b):

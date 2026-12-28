@@ -176,7 +176,10 @@ def c_court(a):
 
 
 def c_courts(a):
-    L = appel("/api/c/faits")["courts"]
+    F = appel("/api/c/faits")
+    L = F["courts"]
+    if not a.id and F.get("mouvements"):
+        print("videos de mouvement deposees par le proprietaire (fiche : \"mouvement\": \"<nom>\") : " + ", ".join(f"{m['nom']} ({m['mo']} Mo)" for m in F["mouvements"]))
     for c in [x for x in L if not a.id or x["id"] == a.id][: 1 if a.id else 15]:
         quoi = (f"epreuves : {c['epreuves']} image(s) demandees, {len(c['images'])} faites" if c.get("epreuves")
                 else f"{c['clips']} clip(s) demandes, {len(c['clips_faits'])} faits" + (f", depart : epreuve {c['depart_de']}" if c.get("depart_de") else ""))
