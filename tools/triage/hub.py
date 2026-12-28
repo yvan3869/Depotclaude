@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -216,6 +217,69 @@ class Hub:
                 "veille": veille.read_text(encoding="utf-8") if veille.is_file() else "",
                 "occupe": self.studio.running(), "en_cours": self.en_cours(), "journal": journal,
                 "can_run": self.studio.can_run(), "cle_civitai": bool(os.environ.get("CIVITAI_TOKEN")), "max_mo": MAX_MO, "max_lot": MAX_LOT}
+
+    # --- veille automatique ---------------------------------------------------------------------------------
+    VEILLE_H = 12                       # la releve est refaite au plus toutes les douze heures, a la demande (page ou telecommande)
+    SURVEILLES = ["MiniMax H3"]         # modeles que le studio n'a pas : on compte seulement ce qui sort pour eux
+
+    def veille_auto(self, frais=False):
+        """Nouveautes de Civitai pour les familles du studio (LoRA recentes, modeles complets Wan 2.2) et compte des LoRA des modeles
+        surveilles. Des faits de catalogue seulement : aucune image, aucune description. Les fiches marquees « personne reelle » ou
+        « mineur » par la source sont ecartees. Garde en memoire la date ou chaque fiche a ete vue la premiere fois."""
+        f = self.data / "hub_veille.json"
+        try:
+            v = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            v = {}
+        if not frais and v.get("t", 0) > time.time() - self.VEILLE_H * 3600:
+            return v
+        tok, vus, now = os.environ.get("CIVITAI_TOKEN", ""), dict(v.get("vus") or {}), int(time.time())
+        premiere = not vus
+
+        def lire(p):
+            r = _get("https://civitai.com/api/v1/models?" + urllib.parse.urlencode(p + [("nsfw", "true")]), tok)
+            return [m for m in r.get("items") or [] if not m.get("poi") and not m.get("minor")]
+
+        def fiche(m, famille=""):
+            ver = (m.get("modelVersions") or [{}])[0]
+            com = m.get("allowCommercialUse")
+            com = [com] if isinstance(com, str) else com or []
+            cle = f"civitai:{ver.get('id')}"
+            vus.setdefault(cle, 0 if premiere else now)
+            return {"cle": cle, "ref": str(m.get("id")), "famille": famille, "titre": str(m.get("name") or "")[:120], "auteur": str((m.get("creator") or {}).get("username") or "")[:40],
+                    "version": str(ver.get("name") or "")[:60], "base": str(ver.get("baseModel") or ""), "date": str(ver.get("publishedAt") or "")[:10],
+                    "mo": round(sum((x.get("sizeKB") or 0) for x in ver.get("files") or [] if str(x.get("name") or "").endswith(".safetensors")) / 1024),
+                    "telechargements": (m.get("stats") or {}).get("downloadCount") or 0, "commercial": any(x in com for x in ("Image", "Rent", "Sell")),
+                    "adulte": bool(m.get("nsfw")) or bool(_ADULTE.search(str(m.get("name") or ""))), "nouveau": bool(vus[cle]) and vus[cle] > now - 3 * 86400,
+                    "page": f"https://civitai.com/models/{m.get('id')}?modelVersionId={ver.get('id')}"}
+
+        out, deja, err = {"t": now, "loras": {}, "complets": [], "surveilles": [], "erreurs": []}, self._retenues(), []
+        for fam, d in FAMILLES.items():
+            try:
+                L = lire([("types", "LORA"), ("sort", "Newest"), ("limit", "30")] + [("baseModels", b) for b in d["civitai"]])
+                out["loras"][fam] = [fiche(m, fam) | {"retenue": f"civitai:{(m.get('modelVersions') or [{}])[0].get('id')}" in deja} for m in L][:20]
+            except RuntimeError as e:
+                err.append(f"{d['label']} : {e}")
+        try:  # modeles complets (remplacent le Wan du studio : trop gros pour le chargement en un clic, a installer par l'assistant)
+            L = lire([("types", "Checkpoint"), ("sort", "Newest"), ("limit", "30")] + [("baseModels", b) for b in FAMILLES["wan22"]["civitai"]])
+            L += lire([("types", "Checkpoint"), ("sort", "Most Downloaded"), ("limit", "10")] + [("baseModels", b) for b in FAMILLES["wan22"]["civitai"]])
+            vu = set()
+            out["complets"] = [x for x in (fiche(m) for m in L) if not (x["cle"] in vu or vu.add(x["cle"]))][:24]
+        except RuntimeError as e:
+            err.append(f"modèles complets : {e}")
+        for base in self.SURVEILLES:
+            try:
+                L = lire([("types", "LORA"), ("sort", "Most Downloaded"), ("limit", "100"), ("baseModels", base)])
+                avant = next((s for s in v.get("surveilles") or [] if s.get("base") == base), {})
+                out["surveilles"].append({"base": base, "loras": len(L), "plafond": len(L) >= 100, "adultes": sum(1 for m in L if m.get("nsfw")),
+                                          "mois": sum(1 for m in L if str((m.get("modelVersions") or [{}])[0].get("publishedAt") or "")[:10] >= time.strftime("%Y-%m-%d", time.gmtime(now - 30 * 86400))),
+                                          "avant": avant.get("loras"), "avant_t": v.get("t")})
+            except RuntimeError as e:
+                err.append(f"{base} : {e}")
+        out["erreurs"], out["vus"] = err, {k: t for k, t in vus.items() if not t or t > now - 60 * 86400}
+        if out["loras"] or out["complets"]:
+            f.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+        return out
 
     # --- recherche ------------------------------------------------------------------------------------------
     def chercher(self, q):
@@ -479,6 +543,9 @@ class Hub:
             return self.etat()
         if path == "/api/h/origine":
             return self.origine(str((q.get("name") or [""])[0])[:120])
+        if path == "/api/h/veille":
+            v = self.veille_auto(frais=bool((q.get("frais") or [""])[0]))
+            return {k: x for k, x in v.items() if k != "vus"} | {"familles": {k: d["label"] for k, d in FAMILLES.items()}}
         if path == "/api/h/chercher":
             return self.chercher(q)
         return None

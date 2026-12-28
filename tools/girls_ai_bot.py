@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -129,6 +130,29 @@ def c_loras(a):
         print(f"{x.get('catalogue')}:{x.get('strength', 1.0)}  # {x.get('label') or ''} ({x.get('cat') or ''})")
 
 
+def c_veille(a):
+    v = appel("/api/h/veille")
+    print(f"releve du {time.strftime('%d/%m %H:%M', time.localtime(v['t']))} (refait toutes les douze heures) ; « NOUVEAU » : apparu depuis moins de trois jours")
+    for s in v["surveilles"]:
+        print(f"{s['base']} (modele que le studio n'a pas) : {'au moins ' if s['plafond'] else ''}{s['loras']} LoRA, dont {s['adultes']} pour adultes ; {s['mois']} sorties depuis un mois")
+    def ligne(x):
+        return (f"  {'NOUVEAU ' if x['nouveau'] else ''}{x['titre']} | {x['auteur']} | {x['date']} | {x['mo']} Mo | {x['telechargements']} telech."
+                f"{' | adultes' if x['adulte'] else ''}{' | deja retenue' if x.get('retenue') else ''} | {x['page']}")
+    for k, L in v["loras"].items():
+        L = [x for x in L if x["nouveau"] or a.tout]
+        print(f"LoRA recentes, {v['familles'].get(k, k)} : {len(L)}")
+        for x in L:
+            if not a.faits:
+                print(ligne(x))
+    L = [x for x in v["complets"] if x["nouveau"] or a.tout]
+    print(f"modeles complets Wan 2.2 (remplacent le Wan du studio ; a demander a l'assistant) : {len(L)}")
+    for x in L:
+        if not a.faits:
+            print(ligne(x))
+    for e in v["erreurs"]:
+        print(f"ATTENTION : {e}")
+
+
 def c_court(a):
     j, _ = depense()
     if j >= PLAFOND_BOT:
@@ -226,6 +250,7 @@ def main():
     x.add_argument("--force", type=float, default=0); x.add_argument("--peau", type=int, default=0); x.add_argument("--angles", default="", choices=["", "corps", "face"])
     x.add_argument("--varier", action="store_true"); x.set_defaults(f=c_planches)
     x = s.add_parser("loras"); x.add_argument("slug", nargs="?"); x.add_argument("--video", action="store_true"); x.set_defaults(f=c_loras)
+    x = s.add_parser("veille"); x.add_argument("--tout", action="store_true"); x.add_argument("--faits", action="store_true"); x.set_defaults(f=c_veille)
     x = s.add_parser("court"); x.add_argument("fiche"); x.add_argument("--de", default="bot", choices=["bot", "assistant"]); x.set_defaults(f=c_court)
     x = s.add_parser("courts"); x.add_argument("id", nargs="?"); x.set_defaults(f=c_courts)
     s.add_parser("refs").set_defaults(f=c_refs)

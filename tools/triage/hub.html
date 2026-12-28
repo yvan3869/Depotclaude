@@ -185,13 +185,33 @@ function md(t) {
   }
   return out + (liste ? '</ul>' : '');
 }
+let V = null;
+function ligneV(x, bouton) {
+  return `<tr><td>${x.nouveau ? '<span class="badge v">nouveau</span> ' : ''}<a href="${esc(x.page)}" target="_blank" rel="noopener">${esc(x.titre)}</a>${x.adulte ? ' <span class="badge a">adultes</span>' : ''}<br>
+    <span class="mut">${esc(x.auteur)} · ${esc(x.date)} · ${x.mo ? (x.mo >= 1024 ? (x.mo / 1024).toFixed(1).replace('.', ',') + ' Go' : x.mo + ' Mo') : 'taille ?'} · ${nb(x.telechargements)} téléch. · ${x.commercial ? 'usage commercial admis' : 'usage commercial non admis'}</span></td>
+    <td>${bouton ? `<button class="s" data-a="retenirV" data-f="${esc(x.famille)}" data-r="${esc(x.ref)}"${x.retenue ? ' disabled' : ''}>${x.retenue ? 'Retenue' : ic('ajouter') + 'Retenir'}</button>` : ''}</td></tr>`;
+}
 function vueVeille() {
-  vue.innerHTML = E.veille ? `<div class="panel veille">${md(E.veille)}</div>` : '<p class="mut">La veille n\'est pas encore rédigée (docs/veille-modeles.md).</p>';
+  const auto = !V ? '<p class="mut">Relevé des nouveautés en cours…</p>' : `<div class="row"><span class="mut">Relevé du ${new Date(V.t * 1000).toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}, refait tout seul toutes les douze heures. Des faits de catalogue seulement ; « nouveau » : apparu depuis moins de trois jours.</span>
+      <button class="s" data-a="veilleFrais">${ic('refaire')}Refaire maintenant</button></div>
+    ${V.erreurs.length ? `<p class="avt">${esc(V.erreurs.join(' ; '))}</p>` : ''}
+    ${V.surveilles.map(s => `<p><b>${esc(s.base)}</b> (modèle que le studio n'a pas) : ${s.plafond ? 'au moins ' : ''}${s.loras} LoRA, dont ${s.adultes} pour adultes ; ${s.mois} sorties depuis un mois${s.avant != null && s.avant !== s.loras ? ` (${s.avant} au relevé précédent)` : ''}.</p>`).join('')}
+    ${Object.entries(V.loras).map(([k, L]) => `<details class="pli"${L.some(x => x.nouveau) ? ' open' : ''}><summary>LoRA récentes : ${esc(V.familles[k] || k)} (${L.filter(x => x.nouveau).length} nouvelle(s) sur ${L.length})</summary><table>${L.map(x => ligneV(x, true)).join('')}</table></details>`).join('')}
+    <details class="pli"${V.complets.some(x => x.nouveau) ? ' open' : ''}><summary>Modèles complets Wan 2.2 (${V.complets.filter(x => x.nouveau).length} nouveau(x) sur ${V.complets.length})</summary>
+      <p class="mut">Un modèle complet remplace le Wan du studio au lieu de s'y ajouter. Trop gros pour « Retenir » : si l'un vous tente, dites-le à l'assistant, qui vérifie la place et fait un essai comparé.</p><table>${V.complets.map(x => ligneV(x, false)).join('')}</table></details>`;
+  vue.innerHTML = `<div class="panel"><h3 style="margin-top:0">Nouveautés (relevé automatique)</h3>${auto}</div>` + (E.veille ? `<div class="panel veille">${md(E.veille)}</div>` : '');
+  if (!V) api('/api/h/veille').then(v => { V = v; if (onglet() === 'veille') vueVeille(); }).catch(e => toast(e.message || String(e)));
+}
+async function veilleFrais() { V = null; vueVeille(); V = await api('/api/h/veille?frais=1'); vueVeille(); }
+async function retenirV(el) {
+  E = await api('/api/h/retenir', {source: 'civitai', ref: el.dataset.r, famille: el.dataset.f, cat: 'autre'});
+  el.disabled = true; el.textContent = 'Retenue'; for (const L of Object.values(V.loras)) for (const x of L) if (x.ref === el.dataset.r) x.retenue = true;
+  entete(); toast('Retenue dans « Autre ». À classer et charger dans l\'onglet Retenues', true);
 }
 
 document.addEventListener('click', essai(async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
-  await ({chercher: () => chercher(false), suite: () => chercher(true), retenir, regler, retirer, charger, supprimer, purger})[el.dataset.a](el);
+  await ({chercher: () => chercher(false), suite: () => chercher(true), retenir, regler, retirer, charger, supprimer, purger, veilleFrais, retenirV})[el.dataset.a](el);
 }));
 document.addEventListener('change', essai(async e => {
   const el = e.target;

@@ -86,7 +86,15 @@ trois mouvements, LoRA), tu lances, tu regardes le résultat, tu lis sa note et 
 modèles montrent une mise en scène à comprendre, jamais une personne réelle à reproduire. Un défaut technique qui revient
 (mouvement figé, visage qui change, LoRA sans effet) : dis-le à Claude dans la boîte, en faits neutres, avec l'identifiant.
 
-## 7. Limites
+## 7. Veille des nouveautés
+
+    python3 tools/girls_ai_bot.py veille            # LoRA et modèles apparus depuis moins de trois jours
+
+Quand le propriétaire te demande ce qui sort, ou une fois par semaine si vous travaillez sur des vidéos : lis le relevé,
+ouvre les fiches qui peuvent servir, propose-lui trois choix au plus. Tu ne retiens et ne charges rien : il le fait dans
+Matériel. Règles dans `docs/agents.md`, section « Veille des nouveautés ».
+
+## 8. Limites
 
 - Dépense : la télécommande refuse de lancer quand la dépense du jour atteint son plafond. Ne pas contourner ; demander
   au propriétaire.

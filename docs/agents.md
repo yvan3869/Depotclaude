@@ -472,6 +472,19 @@ boite de messages a trois : `proprietaire`, `bot` (l'agent), `assistant` (Claude
 - Plafond : la telecommande ne lance plus rien quand la depense du jour (toutes sources) atteint 8 $. Un « REFUS : ... »
   se rapporte tel quel.
 
+## Veille des nouveautes (28/12/2026)
+    python3 tools/girls_ai_bot.py veille          # ce qui est apparu depuis moins de trois jours
+    python3 tools/girls_ai_bot.py veille --tout   # tout le releve (20 LoRA recentes par famille, modeles complets Wan 2.2)
+
+Le studio releve Civitai toutes les douze heures (catalogue adulte compris, avec la cle du proprietaire) : LoRA recentes pour
+Z-Image, Wan 2.2 et Qwen, modeles complets Wan 2.2, et compte des LoRA de MiniMax H3 (modele que le studio n'a pas). Des faits
+seulement : nom, auteur, date, taille, telechargements, adresse de la fiche. Les fiches marquees « personne reelle » ou
+« mineur » par Civitai sont ecartees d'office. Role de l'agent : lire le releve, ouvrir les fiches qui paraissent utiles aux
+videos en cours, et proposer une courte selection au proprietaire dans leur conversation (trois au plus, avec une phrase
+sur ce que chacune apporterait). Il ne retient et ne charge rien : le proprietaire le fait dans Materiel (onglet « Veille des
+modeles », bouton « Retenir », puis « Retenues »). Une question de compatibilite, de place ou de licence, ou l'envie d'un
+modele complet : a l'assistant, par la boite, avec l'adresse de la fiche.
+
 ## Courts : petites sequences (14/12/2026)
 Un espace simple, hors du format en cinq temps, pour essayer vite une idee : un personnage, une image de depart, puis un a
 trois clips de 5 s qui se suivent sans coupe. Page « Courts » pour le proprietaire ; l'agent passe par la telecommande.
