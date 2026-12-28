@@ -30,7 +30,7 @@ function carte(c) {
       <span class="mut">${esc(c.id)} · ${esc(c.personnage)} · ${esc(c.date)} · par ${c.par === 'bot' ? 'votre bot' : 'vous'}${c.epreuves ? ' · épreuves' : ''}${c.moteur === 'h3' ? ' · MiniMax H3' : ''}${c.depart_de ? ' · départ : épreuve ' + esc(c.depart_de) : ''}${c.usd ? ' · ' + String(c.usd).replace('.', ',') + ' $' : ''}</span></div>
     ${c.images.length ? `<div class="epr">${c.images.map(n => `<div><a href="${f(n)}" target="_blank"><img alt="" loading="lazy" src="${f(n)}"></a><button class="s" data-a="animer" data-n="${n.slice(-5, -4)}">${ic('lancer')}Animer la ${n.slice(-5, -4)}</button></div>`).join('')}</div>` : c.sequence ? `<video controls playsinline loop preload="metadata" ${c.depart ? `poster="${f(c.depart)}"` : ''} src="${f(c.sequence)}"></video>` : c.depart ? `<img class="vimg" alt="" src="${f(c.depart)}">` : ''}
     ${c.etat !== 'terminé' && c.suivi.length ? `<pre>${esc(c.suivi.join('\n'))}</pre>` : ''}
-    <details class="pli"><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">${c.libre ? `Personnage libre : ${esc(c.libre.age)} ans, ${esc(c.libre.description)}\n` : ''}Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
+    <details class="pli" open><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">${c.libre ? `Personnage libre : ${esc(c.libre.age)} ans, ${esc(c.libre.description)}\n` : ''}Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
       <div class="row" style="margin-top:6px">${c.libre ? '' : `<button class="s" data-a="reprendre">${ic('copier')}Reprendre cette fiche</button>`}</div></details>
     ${c.etat === 'terminé' ? `<div class="row etoiles" style="margin-top:6px">${[1, 2, 3, 4, 5].map(n => `<button class="s${c.note === n ? ' on' : ''}" data-a="note" data-n="${n}">${n}</button>`).join('')}
       <button class="s${c.garde ? ' p' : ''}" data-a="garde">${ic('valider')}${c.garde ? 'Gardée' : 'Garder'}</button></div>
@@ -39,7 +39,7 @@ function carte(c) {
 }
 function rendre() {
   const plie = k => { try { return localStorage.getItem('sec:' + k); } catch (e) { return null; } };
-  const o = (k, d) => ((plie(k) === null ? d : plie(k) === '1') ? ' open' : '');
+  const o = () => ' open';  // tout afficher : les rubriques sont toujours dépliées (demande du 28/12/2026)
   vue.innerHTML = `<details class="sec" data-sec="court-mouv"${o('court-mouv', false)}><summary><span class="n">${ic('image')}</span>Mes vidéos de mouvement (${(E.mouvements || []).length})</summary>
       <div class="mut">Des vidéos que vous avez fabriquées vous-même, avec un personnage inventé : MiniMax H3 en reprend le mouvement (fiche du bot : « mouvement »). 2 à 15 secondes, un seul mouvement clair, corps entier dans le cadre. Jamais une vraie personne filmée ni une vidéo prise ailleurs.</div>
       <p class="row"><input type="file" id="mvf" accept="video/*" multiple><button class="s" data-a="mvdepot">${ic('lancer')}Déposer</button><span class="mut" id="mvp"></span></p>
