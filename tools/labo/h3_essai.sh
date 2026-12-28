@@ -48,7 +48,8 @@ def noeud(t, liens, valeurs):
             if v:
                 inp[nom] = v.pop(0)
     return {"class_type": t, "inputs": inp}
-def graphe(e, image):
+SORTIES = [{"format": "auto", "format.codec": "auto"}, {"format": "mp4", "format.codec": "h264", "format.codec.encoding": "auto"}, {"format": "mp4", "format.codec": "auto"}, {"format": "auto"}]
+def graphe(e, image, sortie=0):
     turbo = bool(e.get("turbo", True))
     n = max(5, round(float(e.get("secondes", 5)) * 24)); n += (5 - n % 17) % 17
     g = {"unet": noeud("UNETLoader", {}, ["minimax_h3_fl2va_pruned_int8_convrot.safetensors", "default"]),
@@ -65,7 +66,7 @@ def graphe(e, image):
          "dec": noeud("VAEDecode", {"samples": ["calc", 0], "vae": ["vae", 0]}, []),
          "son": noeud("VAEDecodeAudio", {"samples": ["calc", 0], "vae": ["avae", 0]}, []),
          "video": noeud("CreateVideo", {"images": ["dec", 0], "audio": ["son", 0]}, [24, 8, "sRGB", "auto", "none"]),
-         "sortie": noeud("SaveVideo", {"video": ["video", 0]}, [f"girls_ai_labo/{e['nom']}", "auto", "auto", "auto"])}
+         "sortie": {"class_type": "SaveVideo", "inputs": {"video": ["video", 0], "filename_prefix": f"girls_ai_labo/{e['nom']}"} | SORTIES[sortie]}}
     g["modele"] = noeud("LoraLoaderModelOnly", {"model": ["unet", 0]}, ["minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0]) if turbo else {"class_type": "UNETLoader", "inputs": g["unet"]["inputs"]}
     return g
 durees = []
@@ -73,18 +74,26 @@ for e in json.load(open(f"{IN}/essais.json")):
     shutil.copy(f"{IN}/{e['image']}", f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{e['image']}")
     t = time.time()
     try:
-        pid = post("/prompt", {"prompt": graphe(e, f"girls_ai_labo_{e['image']}"), "client_id": uuid.uuid4().hex})["prompt_id"]
-        while True:
-            time.sleep(5)
-            h = get(f"/history/{pid}").get(pid)
-            if h and (h.get("status") or {}).get("completed") is not None or h and h.get("outputs"):
+        for k in range(len(SORTIES)):  # l'enregistrement de la video a plusieurs ecritures possibles : le calcul reste en memoire, seul ce noeud est rejoue
+            try:
+                pid = post("/prompt", {"prompt": graphe(e, f"girls_ai_labo_{e['image']}", k), "client_id": uuid.uuid4().hex})["prompt_id"]
+            except urllib.error.HTTPError:
+                if k + 1 < len(SORTIES):
+                    continue
+                raise
+            while True:
+                time.sleep(5)
+                h = get(f"/history/{pid}").get(pid)
+                if h and (h.get("status") or {}).get("completed") is not None or h and h.get("outputs"):
+                    break
+                if time.time() - t > 2400:
+                    raise RuntimeError("delai depasse")
+            st = h.get("status") or {}
+            if st.get("status_str") != "error":
                 break
-            if time.time() - t > 2400:
-                raise RuntimeError("delai depasse")
-        st = h.get("status") or {}
-        if st.get("status_str") == "error":
             msg = [m for m in st.get("messages") or [] if m and m[0] == "execution_error"]
-            raise RuntimeError(json.dumps(msg[-1][1] if msg else st)[:700])
+            if not (msg and msg[-1][1].get("node_id") == "sortie" and k + 1 < len(SORTIES)):
+                raise RuntimeError(json.dumps(msg[-1][1] if msg else st)[:700])
         fait = False
         for o in (h.get("outputs") or {}).values():
             for k in o.values():
