@@ -17,12 +17,17 @@
 <script>
 let E = null, DEP = '', BIB = null;
 const vue = $('#vue');
-async function charge() {
-  const saisie = document.activeElement && ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName);
+const signe = () => JSON.stringify([E.courts.map(c => [c.id, c.etat, c.clips_faits.length, c.images.length, c.note, c.garde, c.suivi.length]), (E.mouvements || []).length, E.occupe]);
+const liste = () => `<summary><span class="n">2</span>Séquences<small>${E.courts.length}</small></summary>
+      ${E.courts.map(carte).join('') || '<p class="mut">Aucune séquence pour l\'instant.</p>'}`;
+async function charge(force) {
+  const saisie = document.activeElement && ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement.tagName), avant = E ? signe() : '';
   E = await api('/api/c/etat');
   $('#etat').textContent = E.occupe ? 'calcul en cours' : '';
-  if (!saisie || !vue.innerHTML) rendre();
-  clearTimeout(charge.t); if (E.occupe) charge.t = setTimeout(() => charge().catch(() => {}), 10000);
+  // la page se met a jour toute seule, meme sans calcul en cours (une sequence lancee par le bot apparait) ; pendant une saisie, seule la liste change
+  if (!vue.innerHTML || (force && !saisie)) rendre();
+  else if (signe() !== avant) { if (saisie) $('[data-sec="court-liste"]').innerHTML = liste(); else rendre(); }
+  clearTimeout(charge.t); charge.t = setTimeout(() => charge().catch(() => {}), E.occupe ? 10000 : 20000);
 }
 function carte(c) {
   const f = n => `/cfile/${c.id}/${encodeURIComponent(n)}`;
@@ -38,8 +43,8 @@ function carte(c) {
       <div class="row"><button class="s" data-a="avis">${ic('valider')}Enregistrer l'avis</button></div>` : ''}</div>`;
 }
 function rendre() {
-  const plie = k => { try { return localStorage.getItem('sec:' + k); } catch (e) { return null; } };
-  const o = () => ' open';  // tout afficher : les rubriques sont toujours dépliées (demande du 28/12/2026)
+  const plie = k => { try { return localStorage.getItem('sec2:' + k); } catch (e) { return null; } };
+  const o = (k, d) => ((plie(k) === null ? d : plie(k) === '1') ? ' open' : '');  // la liste des séquences et les fiches restent toujours dépliées (demande du 28/12/2026)
   vue.innerHTML = `<details class="sec" data-sec="court-mouv"${o('court-mouv', false)}><summary><span class="n">${ic('image')}</span>Mes vidéos de mouvement (${(E.mouvements || []).length})</summary>
       <div class="mut">Des vidéos que vous avez fabriquées vous-même, avec un personnage inventé : MiniMax H3 en reprend le mouvement (fiche du bot : « mouvement »). 2 à 15 secondes, un seul mouvement clair, corps entier dans le cadre. Jamais une vraie personne filmée ni une vidéo prise ailleurs.</div>
       <p class="row"><input type="file" id="mvf" accept="video/*" multiple><button class="s" data-a="mvdepot">${ic('lancer')}Déposer</button><span class="mut" id="mvp"></span></p>
@@ -61,8 +66,7 @@ function rendre() {
         <button class="s" data-a="bib"${DEP ? ' disabled' : ''}>${ic('image')}Partir d'une image qu'elle a déjà</button>
         <button class="s" data-a="epreuves"${E.occupe || !E.can_run || DEP ? ' disabled' : ''}>${ic('image')}Épreuves d'abord (4 images)</button>
         <span class="mut">${E.occupe ? 'Un calcul est en cours : attendre sa fin.' : !E.can_run ? 'Clé RunPod absente.' : 'Séquence : environ 0,05 à 0,15 $ en petite taille, 5 à 10 minutes. Épreuves : quatre images de départ sans vidéo (environ 0,05 $, 3 à 5 minutes), puis « Animer » sous celle qui vous plaît.'}</span></div></div></details>
-    <details class="sec" data-sec="court-liste"${o('court-liste', true)}><summary><span class="n">2</span>Séquences<small>${E.courts.length}</small></summary>
-      ${E.courts.map(carte).join('') || '<p class="mut">Aucune séquence pour l\'instant.</p>'}</details>`;
+    <details class="sec" data-sec="court-liste" open>${liste()}</details>`;
 }
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-a]'); if (!el) return;
@@ -104,9 +108,9 @@ document.addEventListener('click', async e => {
       $('#kp').value = c.personnage; $('#kt').value = c.titre; $('#ki').value = c.image; $$('[data-clip]').forEach((x, i) => x.value = c.clips[i] || '');
       $('#kl').value = c.loras.join(', '); $('#ka').checked = c.adultes; $('#kh').checked = c.hd; d.scrollIntoView(); return;
     } else return;
-    await charge();
+    await charge(true);
   } catch (x) { toast(x.message || String(x)); }
 });
-document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.sec; if (k) try { localStorage.setItem('sec:' + k, e.target.open ? '1' : '0'); } catch (x) {} }, true);
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.sec; if (k) try { localStorage.setItem('sec2:' + k, e.target.open ? '1' : '0'); } catch (x) {} }, true);
 charge().catch(e => { vue.innerHTML = `<p class="mut">${esc(e.message || String(e))}</p>`; });
 </script></body></html>
