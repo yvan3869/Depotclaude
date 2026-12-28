@@ -1,7 +1,7 @@
 #!/bin/bash
 # Essai de LTX-2.5 (image vers video avec son, version distillee en deux passes) sur le disque temporaire du pod : rien ne reste sur le volume.
-# Modele et lecteur de texte : fiche officielle de Civitai (cle du proprietaire, transmise au pod). VAE et agrandisseur : copie publique,
-# verifiee octet pour octet contre les empreintes du depot officiel de Lightricks.
+# Fichiers pris sur une copie publique et verifies octet pour octet : modele, VAE et agrandisseur contre les empreintes du depot officiel de
+# Lightricks, lecteur de texte contre l'empreinte publiee par la fiche officielle de Civitai (LTX 2.5, version 3220250).
 # Entrees dans $IN : essais.json (liste de {nom, image, prompt, largeur, hauteur, secondes, graine}) et les images de depart.
 C=/workspace/runpod-slim/ComfyUI
 M=https://huggingface.co/comfyicu/LTX-2.5/resolve/main
@@ -9,21 +9,17 @@ LIENS=""
 menage() { for l in $LIENS; do [ -L "$l" ] && rm -f "$l"; done; }
 trap menage EXIT
 T0=$(date +%s)
-[ -n "$CIVITAI_TOKEN" ] || { echo "LABO: ARRET, cle Civitai absente du pod"; exit 3; }
-mkdir -p $LABO_TMP/diffusion_models $LABO_TMP/text_encoders $LABO_TMP/vae $LABO_TMP/latent_upscale_models
-( curl -s -L --retry 5 -H "Authorization: Bearer $CIVITAI_TOKEN" -o $LABO_TMP/diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors "https://civitai.com/api/download/models/3220250" ) &
-( curl -s -L --retry 5 -H "Authorization: Bearer $CIVITAI_TOKEN" -o $LABO_TMP/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors "https://civitai.com/api/download/models/3220250?type=Text%20Encoder&format=SafeTensor&fp=int8" ) &
-( curl -s -L --retry 5 -o $LABO_TMP/vae/ltx-2.5-video-vae-bf16.safetensors $M/vae/ltx-2.5-video-vae-bf16.safetensors ) &
-( curl -s -L --retry 5 -o $LABO_TMP/vae/ltx-2.5-audio-vae-bf16.safetensors $M/vae/ltx-2.5-audio-vae-bf16.safetensors ) &
-( curl -s -L --retry 5 -o $LABO_TMP/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors $M/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors ) &
+for f in diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors vae/ltx-2.5-video-vae-bf16.safetensors vae/ltx-2.5-audio-vae-bf16.safetensors latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors; do
+  mkdir -p $LABO_TMP/$(dirname $f)
+  ( curl -s -L --retry 5 -C - -o $LABO_TMP/$f $M/$f ) &
+done
 wait
-unset CIVITAI_TOKEN
 verif() { s=$(sha256sum $LABO_TMP/$1 | cut -c1-16); [ "$s" = "$2" ] || { echo "LABO: ARRET, empreinte inattendue pour $1 ($s)"; exit 3; }; }
 verif vae/ltx-2.5-video-vae-bf16.safetensors 847e14ca7f3355de
 verif vae/ltx-2.5-audio-vae-bf16.safetensors c52733d37f6a7fb7
 verif latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors eb5a71fe4068ee87
 verif diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors c4279eeff115cbea
-verif text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors 6ce688a0aa98a5fa
+verif text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors 09a89e084de1a149
 mkdir -p $C/models/latent_upscale_models
 for f in $(cd $LABO_TMP && ls */*.safetensors); do ln -s $LABO_TMP/$f $C/models/$f && LIENS="$LIENS $C/models/$f"; done
 echo "LABO: modeles telecharges et verifies en $(( $(date +%s) - T0 )) s ($(du -s -BG $LABO_TMP | cut -f1))"
