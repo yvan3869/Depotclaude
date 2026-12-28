@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from . import cerveau, perso, runpod, workflows
+from . import cerveau, labo, perso, runpod, workflows
 from .comfy import Comfy
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -1658,6 +1658,13 @@ def main():
     en = sub.add_parser("entrainer", help="entraine la LoRA d'un personnage d'apres un lot de l'atelier, sur un pod a lui, puis tire des images d'essai")
     en.add_argument("lot")
     en.set_defaults(fn=lambda a: perso.entrainer(a, load_config(a)))
+    la = sub.add_parser("labo", help="lance un script d'essai ou de mesure sur un pod a lui (disque temporaire), rapporte ses fichiers, supprime le pod")
+    la.add_argument("script")
+    la.add_argument("--out", required=True, help="dossier ou ranger le journal et les fichiers rapportes")
+    la.add_argument("--disque", type=int, default=60, help="disque temporaire du pod, en Go (250 au plus)")
+    la.add_argument("--cartes", default="", help="cartes a essayer dans l'ordre, separees par des virgules (sinon celles du studio)")
+    la.add_argument("--delai", type=int, default=30, help="duree maximale en minutes (90 au plus)")
+    la.set_defaults(fn=lambda a: labo.lancer(a, load_config(a), log))
     vi = sub.add_parser("vie", help="le cerveau d'un personnage : fiche de vie generee, journees pensees, bons de tournage (docs/cerveau-personnage.md)")
     vi.add_argument("slug")
     vi.add_argument("--generer", action="store_true", help="ecrit la fiche de vie d'apres la fiche de casting")
