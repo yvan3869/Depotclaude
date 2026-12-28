@@ -44,7 +44,7 @@ def noeud(t, liens, valeurs):
         if nom in inp:
             continue
         ty = s[0]
-        if isinstance(ty, list) or ty in ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"):
+        if isinstance(ty, list) or set(str(ty).split(",")) <= {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}:
             if v:
                 inp[nom] = v.pop(0)
     return {"class_type": t, "inputs": inp}
