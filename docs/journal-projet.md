@@ -1097,3 +1097,17 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Depenses : reconnaissance 0,04 ; H3 0,16 + 0,20 ; LTX 0,13 + 0,11 (deux echecs avant calcul) + 0,10 ; Courts k0015 0,10,
   k0016 0,07. Total 0,91 $.
 - Non essaye : adulte, LoRA sur ces modeles, Luz. Le proprietaire et son agent s'en chargent (message m0051).
+
+## 28/12/2026, soir : MiniMax H3 par references, videos de mouvement, 15 s
+
+- Courts, moteur H3 : jusqu'a trois mouvements (15 s). Verifie en tous publics : k0018 (15 s, visage stable, 22 Go de memoire).
+- H3 par references (`"refs"` : 1 a 9 images de la bibliotheque d'un personnage, fichier ref2va 21 Go) : le personnage est
+  reconnu dans un nouveau decor (essai `h3_ref1`). 20 pas : 332 s pour 5 s, image propre, son tres faible. Turbo 4 pas :
+  87 s, image molle. Par defaut 20 pas (`"rapide"` pour le turbo).
+- Video modele du mouvement (`"mouvement"` : un court du studio ou une video `mouv_NNN` deposee par le proprietaire,
+  fabriquee par IA, jamais une personne reelle filmee) : k0019 reprend le mouvement de k0015 au meme instant ; 755 s pour 5 s.
+- Page Courts : depot des videos de mouvement, liste mise a jour toute seule, Nouvelle sequence repliee.
+- Luz, par l'agent du proprietaire : k0017 (image de depart) et k0020 (trois references, 10 s). Non regardes par l'assistant.
+  Avis du proprietaire sur k0020 : « propre, de tres bonne qualite ».
+- Depenses : k0017 0,17 ; k0018 0,20 ; h3_ref1 0,28 ; k0019 0,23 ; k0020 0,31. Releve du jour par l'outil : 2,10 $.
+- Non essaye : le depot d'une video de mouvement dans un navigateur ; une video `mouv_NNN` comme modele ; LTX-2.5 dans Courts.
