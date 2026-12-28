@@ -5,6 +5,7 @@ volume. Le script ecrit ce qu'il veut rapporter dans $OUT (petits fichiers : tex
 recopiees dans le journal du pilote. Le pod est toujours supprime, le delai est borne, la depense passe par le registre commun."""
 import base64
 import json
+import os
 import secrets
 import time
 from pathlib import Path
@@ -49,7 +50,7 @@ def lancer(a, cfg, log):
         return api("GET", f"contents/{D}/{p}?content=1&format=text", retries=1)["content"]
 
     try:
-        pod_id, cost, gpu = runpod.create_pod(infra, f"{PREFIX}labo-{int(t0)}", env={"JUPYTER_PASSWORD": jtok})
+        pod_id, cost, gpu = runpod.create_pod(infra, f"{PREFIX}labo-{int(t0)}", env={"JUPYTER_PASSWORD": jtok} | {k: os.environ[k] for k in (a.env or []) if os.environ.get(k)})
         t0 = time.time()
         log(f"pod {pod_id} cree ({gpu}, {cost} $/h, disque {infra['container_disk_gb']} Go, delai {delai} min)")
         for _ in range(60):

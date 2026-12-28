@@ -1664,6 +1664,7 @@ def main():
     la.add_argument("--disque", type=int, default=60, help="disque temporaire du pod, en Go (250 au plus)")
     la.add_argument("--cartes", default="", help="cartes a essayer dans l'ordre, separees par des virgules (sinon celles du studio)")
     la.add_argument("--fichier", action="append", help="fichier d'entree depose dans $IN (repetable)")
+    la.add_argument("--env", action="append", help="variable d'environnement du pilote a transmettre au pod (nom seulement, ex. CIVITAI_TOKEN)")
     la.add_argument("--delai", type=int, default=30, help="duree maximale en minutes (90 au plus)")
     la.set_defaults(fn=lambda a: labo.lancer(a, load_config(a), log))
     vi = sub.add_parser("vie", help="le cerveau d'un personnage : fiche de vie generee, journees pensees, bons de tournage (docs/cerveau-personnage.md)")
