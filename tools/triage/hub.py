@@ -220,7 +220,7 @@ class Hub:
 
     # --- veille automatique ---------------------------------------------------------------------------------
     VEILLE_H = 12                       # la releve est refaite au plus toutes les douze heures, a la demande (page ou telecommande)
-    SURVEILLES = ["MiniMax H3"]         # modeles que le studio n'a pas : on compte seulement ce qui sort pour eux
+    SURVEILLES = ["MiniMax H3", "LTXV 2.3", "LTXV2"]         # modeles que le studio n'a pas : on compte seulement ce qui sort pour eux
 
     def veille_auto(self, frais=False):
         """Nouveautes de Civitai pour les familles du studio (LoRA recentes, modeles complets Wan 2.2) et compte des LoRA des modeles
