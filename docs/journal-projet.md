@@ -1084,3 +1084,16 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Cartes RunPod relevees le 28/12 (prix a l'heure, nuage securise) : PRO 4500 Blackwell 32 Go 0,72 ; RTX 4090 24 Go 0,89 ; RTX 5090
   32 Go 1,39 (inchanges) ; PRO 4000 Blackwell 24 Go 0,57 ; PRO 5000 Blackwell 48 Go 0,96 ; A6000 48 Go 0,69 ; PRO 6000 Blackwell 96 Go
   2,69. Volume reseau : 0,09 $ par Go et par mois a EU-RO-1.
+
+## 28/12/2026, apres-midi : MiniMax H3 et LTX-2.5 a l'essai (labo)
+
+- Commande `pilot labo` : un pod ephemere, modeles sur son disque temporaire, rien d'installe sur le volume.
+- MiniMax H3 (fichiers legers de Comfy-Org, 40 Go, 3 min de telechargement) : clip de 5 s en 480x832 avec son en 70 s
+  (turbo 8 pas) ou 140 s (20 pas) sur RTX PRO 4500 ; 27 Go de memoire video. Branche dans Courts (`"moteur": "h3"`,
+  `"son"`), a partir d'une epreuve ou d'une image de la bibliotheque d'un personnage (`"depart": "<personnage>/c_<serie>_<n>"`).
+  Verifie en tous publics : k0015 (10 s, deux mouvements), k0016 (image de bibliotheque).
+- LTX-2.5 distille (copie publique verifiee par empreinte, 37 Go) : 5 s en 704x1280, deux passes, environ 95 s par clip.
+  Le clip sans parole est sorti avec une piste son muette ; celui avec une phrase a du son.
+- Depenses : reconnaissance 0,04 ; H3 0,16 + 0,20 ; LTX 0,13 + 0,11 (deux echecs avant calcul) + 0,10 ; Courts k0015 0,10,
+  k0016 0,07. Total 0,91 $.
+- Non essaye : adulte, LoRA sur ces modeles, Luz. Le proprietaire et son agent s'en chargent (message m0051).
