@@ -1068,3 +1068,11 @@ defaut. L'effet avec de vraies LoRA n'est pas essaye. Depense : une serie de 24 
 - Regles du proprietaire, ecrites dans `docs/agents.md` et la skill : l'agent lui montre les epreuves et attend son choix avant
   d'animer ; tout souci technique va a l'assistant par la boite.
 - Depense du jour apres ces essais : environ 5,1 $ sur 20.
+
+### 28/12/2026 : veille automatique des nouveautes
+- Materiel, onglet « Veille des modeles » : releve de Civitai toutes les douze heures avec la cle du proprietaire (catalogue adulte
+  compris ; civitai.red repond a la meme cle, memes resultats). LoRA recentes par famille, modeles complets Wan 2.2, compte des LoRA
+  de MiniMax H3. Faits seulement, fiches « personne reelle » et « mineur » ecartees. Commande `veille` pour l'agent. Sans GPU, 0 $.
+- Premier releve : au moins 100 LoRA pour MiniMax H3, dont 84 marquees pour adultes, 13 sorties depuis un mois.
+- Sonnette : la fin du tour de l'agent est envoyee au proprietaire (`--deliver`) ; l'agent est prevenu a la fin de ses courts
+  (non essaye : attend son prochain lancement).

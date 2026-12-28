@@ -250,7 +250,7 @@ class Hub:
                     "version": str(ver.get("name") or "")[:60], "base": str(ver.get("baseModel") or ""), "date": str(ver.get("publishedAt") or "")[:10],
                     "mo": round(sum((x.get("sizeKB") or 0) for x in ver.get("files") or [] if str(x.get("name") or "").endswith(".safetensors")) / 1024),
                     "telechargements": (m.get("stats") or {}).get("downloadCount") or 0, "commercial": any(x in com for x in ("Image", "Rent", "Sell")),
-                    "adulte": bool(m.get("nsfw")) or bool(_ADULTE.search(str(m.get("name") or ""))), "nouveau": bool(vus[cle]) and vus[cle] > now - 3 * 86400,
+                    "adulte": bool(m.get("nsfw")) or bool(_ADULTE.search(str(m.get("name") or ""))), "nouveau": (bool(vus[cle]) and vus[cle] > now - 3 * 86400) or str(ver.get("publishedAt") or "")[:10] >= time.strftime("%Y-%m-%d", time.gmtime(now - 3 * 86400)),
                     "page": f"https://civitai.com/models/{m.get('id')}?modelVersionId={ver.get('id')}"}
 
         out, deja, err = {"t": now, "loras": {}, "complets": [], "surveilles": [], "erreurs": []}, self._retenues(), []
