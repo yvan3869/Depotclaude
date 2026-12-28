@@ -64,6 +64,21 @@ class Courts:
                   raise ValueError(f"« depart » : l'épreuve {m.group(0)} n'existe pas")
               b = {**b, "personnage": fs.get("personnage"), "libre": fs.get("libre"), "image": fs.get("image"), "adultes": fs.get("adultes"),
                    "force": fs.get("force"), "epreuves": 0}
+        refs, mouv = [], None
+        if b.get("refs"):  # MiniMax H3 « par references » : le personnage vient d'images de sa bibliotheque (9 au plus), la scene est decrite par « image »
+            for x in (b.get("refs") if isinstance(b.get("refs"), list) else [])[:9]:
+                mr = re.fullmatch(r"([a-z0-9_]{1,40})/(c_\d{1,4}_\d{1,3})", _c(x, 60))
+                if not mr or (refs and mr.group(1) != refs[0].parts[1]) or not (self.d.parent / "personnages" / mr.group(1) / f"{mr.group(2)}.png").is_file():
+                    raise ValueError(f"« refs » : images de la bibliothèque d'un seul personnage (exemple : luz/c_131_03) ; refusé : {_c(x, 60)}")
+                refs.append(Path("personnages") / mr.group(1) / f"{mr.group(2)}.png")
+            if not refs or src:
+                raise ValueError("« refs » : une à neuf images, et pas de « depart » en même temps")
+            if b.get("mouvement"):  # video modele du mouvement : un clip fabrique par le studio lui-meme (un court termine), jamais une video venue d'ailleurs
+                mm = re.fullmatch(r"k\d{4}", _c(b.get("mouvement"), 8))
+                mouv = mm and next(iter(sorted((self.d / mm.group(0) / "media").glob(f"{mm.group(0)}_c*.mp4"))), None)
+                if not mouv:
+                    raise ValueError("« mouvement » : l'identifiant d'un court terminé du studio (exemple : k0015)")
+            b = {**b, "personnage": refs[0].parts[1], "libre": None, "moteur": "h3", "epreuves": 0}
         try:
             n_ep = max(0, min(int(b.get("epreuves") or 0), EPREUVES_MAX))
         except (TypeError, ValueError):
@@ -85,7 +100,7 @@ class Courts:
         clips = [x for x in (_c(y, 400) for y in b.get("clips") or []) if x][:CLIPS_MAX]
         moteur = "h3" if _c(b.get("moteur"), 10) == "h3" else "wan"
         if moteur == "h3":  # MiniMax H3 (essai) : un seul clip avec son, 5 s par mouvement, depuis une epreuve ; modele pose sur le disque temporaire du pod
-            if not src:
+            if not src and not refs:
                 raise ValueError("MiniMax H3 : il anime une image existante. Choisir une épreuve (« Animer ») ou une image de la bibliothèque du personnage")
             clips = clips[:3]  # 15 s : la limite de ce que le modele a appris (124 a 362 images)
         if n_ep:
@@ -126,7 +141,26 @@ class Courts:
                "shots": shots}
         (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
         son = _c(b.get("son"), 300)
-        if moteur == "h3":
+        joints = []
+        if moteur == "h3" and refs:
+            for i, r in enumerate(refs):
+                shutil.copy(self.d.parent / r, d / "media" / f"{cid}_r{i + 1}.png")
+                joints.append(d / "media" / f"{cid}_r{i + 1}.png")
+            if mouv:
+                shutil.copy(mouv, d / f"{cid}_mouvement.mp4")
+                joints.append(d / f"{cid}_mouvement.mp4")
+            large = _c(b.get("format"), 10) == "large"
+            qui = "The person from " + (" and ".join(f"<Picture {i + 1}>" for i in range(len(refs))) if len(refs) < 3 else ", ".join(f"<Picture {i + 1}>" for i in range(len(refs) - 1)) + f" and <Picture {len(refs)}>")
+            texte = (f"{qui}, {image}" + (", nsfw" if b.get("adultes") else "") + "."
+                     + (" The person performs the same body movement, with the same timing, as the person in <Video 1>." if mouv else "")
+                     + "\n\nTimeline:\n" + "\n".join(f"[{5 * i}s-{5 * i + 5}s] {m}" for i, m in enumerate(clips))
+                     + f"\n\nAudio: {son or 'natural ambience of the place, no music'}")
+            (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "refs": [x.name for x in joints if x.suffix == ".png"], "prompt": texte,
+                                                        "largeur": 832 if large else 480, "hauteur": 480 if large else 832, "secondes": 5 * len(clips),
+                                                        "ref_taille": "max" if b.get("fidele") else "match", "turbo": bool(b.get("rapide")),
+                                                        "graine": int(b.get("seed") or int(time.time()) % 100000)}
+                                                       | ({"ref_video": f"{cid}_mouvement.mp4"} if mouv else {})], ensure_ascii=False), encoding="utf-8")
+        elif moteur == "h3":
             shutil.copy(self.d.parent / src, d / "media" / f"{cid}_c1.png")
             import struct
             pw, ph = struct.unpack(">II", (d / "media" / f"{cid}_c1.png").read_bytes()[16:24])  # le clip garde les proportions de l'image de depart, pour environ 0,4 million de points
@@ -138,13 +172,13 @@ class Courts:
             (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "image": f"{cid}_c1.png", "prompt": texte, "largeur": lw, "hauteur": lh, "secondes": 5 * len(clips),
                                                         "turbo": not b.get("lent"), "graine": int(b.get("seed") or int(time.time()) % 100000)}], ensure_ascii=False), encoding="utf-8")
         self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
-                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 60) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 60) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "refs": [f"{x.parts[1]}/{x.stem}" for x in refs], "mouvement": _c(b.get("mouvement"), 8) if mouv else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
         if moteur == "h3":
             cmd = [sys.executable, "-m", "pilot", "labo", str(self.repo / "tools" / "labo" / "h3_essai.sh"), "--out", str(d / "media"), "--disque", "100", "--delai", "40",
                    "--cartes", "NVIDIA RTX PRO 5000 Blackwell,NVIDIA RTX PRO 4500 Blackwell,NVIDIA GeForce RTX 5090",
-                   "--fichier", str(d / "essais.json"), "--fichier", str(d / "media" / f"{cid}_c1.png")]
+                   "--fichier", str(d / "essais.json")] + [y for x in (joints or [d / "media" / f"{cid}_c1.png"]) for y in ("--fichier", str(x))]
         self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(d / "log.txt", "w"), stderr=subprocess.STDOUT)
         self.studio.poser(f"Court {cid}")
         if _c(b.get("par"), 20) == "bot" and self.prevenir:  # l'agent n'attend pas devant le calcul : il est prevenu (et sonne) a la fin
@@ -191,7 +225,7 @@ class Courts:
             except (OSError, ValueError):
                 continue
             if not textes:  # telecommande et assistant : faits neutres, aucun texte de la fiche
-                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde", "epreuves", "depart_de", "moteur")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
+                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde", "epreuves", "depart_de", "moteur", "mouvement")} | {"refs": len(f.get("refs") or [])} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
             out.append(f | self._etat(d, f))
         return out
 

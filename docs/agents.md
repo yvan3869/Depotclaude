@@ -534,6 +534,16 @@ La fiche est un fichier JSON :
 - **Partir d'une image deja faite** : `"depart": "luz/c_131_03"` anime une image de la bibliotheque d'un personnage du casting
   (ses planches ; noms et chemins par `serie <personnage> [numero]`), sans refaire d'epreuves. Le personnage vient du chemin ;
   `image` n'est pas a remplir. Choisir de preference une image que le proprietaire a gardee, et lui dire laquelle.
+- **MiniMax H3 par references (essai, 28/12/2026)** : `"refs": ["luz/c_131_03", "luz/c_131_07", ...]` (une a neuf images de la
+  bibliotheque d'un seul personnage) fait fabriquer le clip par MiniMax H3 sans image de depart : le personnage vient de ces
+  images, la scene (lieu, tenue, cadrage, lumiere) est decrite par `image`, les mouvements par `clips` (5 s chacun, trois au
+  plus), le son par `son`. Pas de `depart` ni de `loras`. Choisir des images qui montrent le personnage sous plusieurs angles
+  (face, gros plan du visage, profil ou dos, corps entier) : c'est ce que le modele sait d'elle. Facultatif : `"format": "large"`
+  (832 x 480 au lieu de 480 x 832), `"fidele": true` (references lues en grand : plus ressemblant, plus lent), `"rapide": true`
+  (4 pas : trois fois plus rapide, image moins propre ; par defaut 20 pas), `"mouvement": "k0015"` (un court termine du studio
+  sert de video modele du mouvement ; jamais une video venue d'ailleurs ; pas encore verifie). Compter 6 minutes de calcul
+  par tranche de 5 s, plus 4 minutes de mise en route ; 0,15 a 0,40 $. Verifie en tous publics par l'assistant (trois images,
+  un tour complet sur elle-meme : le personnage reste reconnaissable) ; l'adulte est a juger par le proprietaire.
 - **Moteur MiniMax H3 (essai, 28/12/2026)** : dans la fiche qui anime une epreuve, `"moteur": "h3"` fait calculer le clip par
   MiniMax H3 au lieu de Wan 2.2 : image et son ensemble, un seul clip de 5 s par mouvement (trois mouvements au plus, soit 15 s, la limite apprise par le modele),
   480 x 832. `"son": "..."` (anglais, facultatif) dit le son voulu (ambiance, respiration, une phrase dite entre guillemets).

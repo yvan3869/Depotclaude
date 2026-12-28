@@ -122,7 +122,7 @@ for e in json.load(open(f"{IN}/essais.json")):
         for o in (h.get("outputs") or {}).values():
             for k in o.values():
                 for f in k if isinstance(k, list) else []:
-                    if isinstance(f, dict) and str(f.get("filename", "")).endswith((".mp4", ".webm", ".mkv")):
+                    if isinstance(f, dict) and f.get("type", "output") == "output" and str(f.get("filename", "")).endswith((".mp4", ".webm", ".mkv")):
                         src = os.path.join("/workspace/runpod-slim/ComfyUI/output", f.get("subfolder", ""), f["filename"])
                         shutil.move(src, f"{OUT}/{e['nom']}{os.path.splitext(src)[1]}"); fait = True
         d = round(time.time() - t)
