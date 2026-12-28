@@ -13,10 +13,11 @@ from pathlib import Path
 from . import runpod
 
 PREFIX = "girls-ai-"
-D = "girls-ai-labo"   # sur le volume : le script, son journal, ses sorties (petits fichiers), efface au lancement suivant
+RACINE = "girls-ai-labo"   # sur le volume : un dossier par lancement (script, journal, petites sorties), efface au bout d'un jour par un lancement suivant
 RUN = """#!/bin/bash
 export OUT=/workspace/%(d)s/out IN=/workspace/%(d)s/in LABO_TMP=/root/girls-ai-labo
-rm -rf $OUT; mkdir -p $OUT $LABO_TMP
+find /workspace/%(racine)s -mindepth 1 -maxdepth 1 -type d -mmin +1440 -exec rm -rf {} + 2>/dev/null
+mkdir -p $OUT $LABO_TMP
 bash /workspace/%(d)s/script.sh
 """
 
@@ -34,6 +35,7 @@ def lancer(a, cfg, log):
     jtok = secrets.token_urlsafe(24)
     H = {"Authorization": f"token {jtok}"}
     t0, pod_id, cost, code = time.time(), None, 0, None
+    D = f"{RACINE}/r{int(t0)}_{secrets.token_hex(2)}"  # deux lancements en meme temps ne se marchent pas dessus
 
     def api(m, p, d=None, essais=None, **k):
         for _ in range(essais or (10 if m != "GET" else 1)):
@@ -61,18 +63,19 @@ def lancer(a, cfg, log):
                 time.sleep(10)
         else:
             raise RuntimeError("Jupyter n'a pas demarre")
-        for _ in range(8):
-            try:
-                api("GET", f"contents/{D}?content=0", retries=1)
-                break
-            except Exception:
+        for dossier in (RACINE, D):
+            for _ in range(8):
                 try:
-                    api("PUT", f"contents/{D}", {"type": "directory"}, essais=1, retries=1)
+                    api("GET", f"contents/{dossier}?content=0", retries=1)
                     break
                 except Exception:
-                    time.sleep(10)
-        else:
-            raise RuntimeError(f"dossier {D} inaccessible sur le volume")
+                    try:
+                        api("PUT", f"contents/{dossier}", {"type": "directory"}, essais=1, retries=1)
+                        break
+                    except Exception:
+                        time.sleep(10)
+            else:
+                raise RuntimeError(f"dossier {dossier} inaccessible sur le volume")
         api("PUT", f"contents/{D}/script.sh", {"type": "file", "format": "text", "content": script})
         try:
             api("PUT", f"contents/{D}/in", {"type": "directory"}, essais=1, retries=1)
@@ -81,7 +84,7 @@ def lancer(a, cfg, log):
         for f in a.fichier or []:  # fichiers d'entree du script (images de depart, liste d'essais) : dans /workspace/girls-ai-labo/in/
             f = Path(f)
             api("PUT", f"contents/{D}/in/{f.name}", {"type": "file", "format": "base64", "content": base64.b64encode(f.read_bytes()).decode()}, timeout=300)
-        api("PUT", f"contents/{D}/run.sh", {"type": "file", "format": "text", "content": RUN % {"d": D}})
+        api("PUT", f"contents/{D}/run.sh", {"type": "file", "format": "text", "content": RUN % {"d": D, "racine": RACINE}})
         for x in ("fin", "run.log"):
             try:
                 api("DELETE", f"contents/{D}/{x}", essais=1, retries=1)
