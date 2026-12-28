@@ -6,6 +6,7 @@ Donnees : data/courts/<id>/ (fiche.json, job.json, log.txt, media/). Les textes 
 et de son agent : l'assistant ne les lit pas (la telecommande n'affiche que des faits neutres)."""
 import json
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -72,6 +73,11 @@ class Courts:
             p = self.at.perso(_c(b.get("personnage"), 40))
         image = _c(b.get("image"), 900).strip(" ,.")
         clips = [x for x in (_c(y, 400) for y in b.get("clips") or []) if x][:CLIPS_MAX]
+        moteur = "h3" if _c(b.get("moteur"), 10) == "h3" else "wan"
+        if moteur == "h3":  # MiniMax H3 (essai) : un seul clip avec son, 5 s par mouvement, depuis une epreuve ; modele pose sur le disque temporaire du pod
+            if not src:
+                raise ValueError("MiniMax H3 : il anime une épreuve. Faire d'abord des épreuves, puis « Animer » sous celle qui est choisie")
+            clips = clips[:2]
         if n_ep:
             clips = []
         if not image or not (clips or n_ep):
@@ -109,10 +115,22 @@ class Courts:
                             "grain": True, "same_seed": True, "loras": []},
                "shots": shots}
         (d / "job.json").write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
+        son = _c(b.get("son"), 300)
+        if moteur == "h3":
+            shutil.copy(self.d.parent / src, d / "media" / f"{cid}_c1.png")
+            texte = ("Natural smartphone video. The person from <Picture 1>, same place, same light.\n\nTimeline:\n"
+                     + "\n".join(f"[{5 * i}s-{5 * i + 5}s] {m}" for i, m in enumerate(clips))
+                     + f"\n\nAudio: {son or 'natural ambience of the place, no music'}")
+            (d / "essais.json").write_text(json.dumps([{"nom": f"{cid}_c1", "image": f"{cid}_c1.png", "prompt": texte, "largeur": 480, "hauteur": 832, "secondes": 5 * len(clips),
+                                                        "turbo": not b.get("lent"), "graine": int(b.get("seed") or int(time.time()) % 100000)}], ensure_ascii=False), encoding="utf-8")
         self._ecrire(d, {"id": cid, "date": time.strftime("%d/%m/%Y %H:%M"), "t": int(time.time()), "personnage": p["slug"], "libre": {"nom": p["nom"], "age": age, "description": desc, "genre": libre.get("genre") or "femme"} if libre else None, "titre": _c(b.get("titre"), 80),
-                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 12) if src else "", "loras": loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
+                         "image": image, "clips": clips, "epreuves": n_ep, "depart_de": _c(b.get("depart"), 12) if src else "", "moteur": moteur, "son": son if moteur == "h3" else "", "loras": [] if moteur == "h3" else loras, "adultes": bool(b.get("adultes")), "hd": bool(b.get("hd")),
                          "force": char["lora_still_zimage_strength"], "par": _c(b.get("par"), 20) or "proprietaire", "note": 0, "garde": False, "avis": ""})
         cmd = [sys.executable, "-m", "pilot", "run", str(d / "job.json"), "--data", str(self.d.parent), "--out", str(d / "media")] + (["--stills-only"] if n_ep else [])
+        if moteur == "h3":
+            cmd = [sys.executable, "-m", "pilot", "labo", str(self.repo / "tools" / "labo" / "h3_essai.sh"), "--out", str(d / "media"), "--disque", "100", "--delai", "40",
+                   "--cartes", "NVIDIA RTX PRO 5000 Blackwell,NVIDIA RTX PRO 4500 Blackwell,NVIDIA GeForce RTX 5090",
+                   "--fichier", str(d / "essais.json"), "--fichier", str(d / "media" / f"{cid}_c1.png")]
         self.studio.proc = subprocess.Popen(cmd, cwd=str(self.repo / "server"), stdout=open(d / "log.txt", "w"), stderr=subprocess.STDOUT)
         self.studio.poser(f"Court {cid}")
         if _c(b.get("par"), 20) == "bot" and self.prevenir:  # l'agent n'attend pas devant le calcul : il est prevenu (et sonne) a la fin
@@ -159,7 +177,7 @@ class Courts:
             except (OSError, ValueError):
                 continue
             if not textes:  # telecommande et assistant : faits neutres, aucun texte de la fiche
-                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde", "epreuves", "depart_de")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
+                f = {k: f.get(k) for k in ("id", "date", "personnage", "adultes", "hd", "force", "par", "note", "garde", "epreuves", "depart_de", "moteur")} | {"libre": bool(f.get("libre"))} | {"clips": len(f.get("clips") or []), "loras": len(f.get("loras") or [])}
             out.append(f | self._etat(d, f))
         return out
 

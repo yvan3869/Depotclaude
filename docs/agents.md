@@ -531,6 +531,12 @@ La fiche est un fichier JSON :
   Pas besoin de fiche de casting ni de planches pour cela : les epreuves marchent pour un personnage du casting comme pour
   un personnage libre. Dans les epreuves, seules les LoRA d'image de `loras` agissent ; les LoRA de clip se mettent dans
   la fiche qui anime.
+- **Moteur MiniMax H3 (essai, 28/12/2026)** : dans la fiche qui anime une epreuve, `"moteur": "h3"` fait calculer le clip par
+  MiniMax H3 au lieu de Wan 2.2 : image et son ensemble, un seul clip de 5 s par mouvement (deux mouvements au plus, soit 10 s),
+  480 x 832. `"son": "..."` (anglais, facultatif) dit le son voulu (ambiance, respiration, une phrase dite entre guillemets).
+  Il n'anime qu'une epreuve (`depart` obligatoire) et ne lit pas les LoRA du studio (`loras` est ignore). `"lent": true` : 20 pas au
+  lieu de 8 (deux fois plus long). Le modele est pose sur le disque temporaire du pod a chaque lancement : compter 8 a 12 minutes
+  et 0,15 a 0,30 $. Essaye en tous publics seulement par l'assistant ; ce qu'il rend en adulte est a juger par le proprietaire.
 - `clips` : un a trois mouvements (anglais, une phrase commencant par « She », un seul geste lent par clip). Le clip 2 repart
   de la derniere image du clip 1, le 3 de celle du 2 : la derive s'accumule, trois est le maximum.
 - `loras` : quatre au plus, image et clip melanges (le studio trie), noms lus par `loras` et `loras --video`.

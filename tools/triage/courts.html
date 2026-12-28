@@ -27,7 +27,7 @@ async function charge() {
 function carte(c) {
   const f = n => `/cfile/${c.id}/${encodeURIComponent(n)}`;
   return `<div class="panel" data-id="${c.id}"><div class="row"><b>${esc(c.titre || c.id)}</b><span class="badge ${c.etat === 'terminé' ? 'v' : c.etat === 'en cours' ? '' : 'a'}">${esc(c.etat)}</span>
-      <span class="mut">${esc(c.id)} · ${esc(c.personnage)} · ${esc(c.date)} · par ${c.par === 'bot' ? 'votre bot' : 'vous'}${c.epreuves ? ' · épreuves' : ''}${c.depart_de ? ' · départ : épreuve ' + esc(c.depart_de) : ''}${c.usd ? ' · ' + String(c.usd).replace('.', ',') + ' $' : ''}</span></div>
+      <span class="mut">${esc(c.id)} · ${esc(c.personnage)} · ${esc(c.date)} · par ${c.par === 'bot' ? 'votre bot' : 'vous'}${c.epreuves ? ' · épreuves' : ''}${c.moteur === 'h3' ? ' · MiniMax H3' : ''}${c.depart_de ? ' · départ : épreuve ' + esc(c.depart_de) : ''}${c.usd ? ' · ' + String(c.usd).replace('.', ',') + ' $' : ''}</span></div>
     ${c.images.length ? `<div class="epr">${c.images.map(n => `<div><a href="${f(n)}" target="_blank"><img alt="" loading="lazy" src="${f(n)}"></a><button class="s" data-a="animer" data-n="${n.slice(-5, -4)}">${ic('lancer')}Animer la ${n.slice(-5, -4)}</button></div>`).join('')}</div>` : c.sequence ? `<video controls playsinline loop preload="metadata" ${c.depart ? `poster="${f(c.depart)}"` : ''} src="${f(c.sequence)}"></video>` : c.depart ? `<img class="vimg" alt="" src="${f(c.depart)}">` : ''}
     ${c.etat !== 'terminé' && c.suivi.length ? `<pre>${esc(c.suivi.join('\n'))}</pre>` : ''}
     <details class="pli"><summary>La fiche</summary><div class="mut" style="white-space:pre-wrap">${c.libre ? `Personnage libre : ${esc(c.libre.age)} ans, ${esc(c.libre.description)}\n` : ''}Image : ${esc(c.image)}\n${c.clips.map((m, i) => `Clip ${i + 1} : ${esc(m)}`).join('\n')}\nLoRA : ${esc(c.loras.join(', ') || 'aucune')} · force du personnage ${String(c.force).replace('.', ',')}${c.adultes ? ' · adultes' : ''}${c.hd ? ' · grande taille' : ''}</div>
@@ -43,6 +43,8 @@ function rendre() {
   vue.innerHTML = `<details class="sec" data-sec="court-nouv"${o('court-nouv', false)}><summary><span class="n">1</span>Nouvelle séquence</summary>
       <div class="mut">Une petite séquence simple : un personnage, une image de départ, puis un à ${E.clips_max} clips de 5 secondes qui se suivent sans coupe. Votre bot peut remplir et lancer ces fiches lui-même ; vous pouvez aussi le faire ici.</div>
       ${DEP ? `<p class="row"><span class="badge v">Départ : épreuve ${esc(DEP)}</span><span class="mut">Le personnage et l'image viennent de cette épreuve : il ne reste qu'à écrire les mouvements.</span><button class="s" data-a="sansdep">${ic('fermer')}Annuler</button></p>` : ''}
+      ${DEP ? `<label>Moteur du clip<select id="km"><option value="wan">Wan 2.2 (habituel, sans son, LoRA de clip)</option><option value="h3">MiniMax H3 (essai : avec son, sans LoRA, deux mouvements au plus)</option></select>${aide('MiniMax H3 fabrique l\'image et le son ensemble, en un seul clip de 5 secondes par mouvement. Il ne lit pas nos LoRA. Environ 0,15 à 0,30 $, 8 à 12 minutes.')}</label>
+      <label>Son voulu (anglais, MiniMax H3 seulement, facultatif)<input id="ks" maxlength="300" placeholder="soft room ambience, her breathing, no music"></label>` : ''}
       <label>Personnage<select id="kp">${E.personnages.map(p => `<option value="${esc(p.slug)}">${esc(p.nom)}</option>`).join('')}</select></label>
       <label>Titre (pour s'y retrouver)<input id="kt" maxlength="80"></label>
       <label>Image de départ (anglais)<textarea id="ki" rows="3"></textarea>${aide('Le cadrage, la pose, le lieu, la lumière, ce qu\'elle porte. Son physique n\'est pas à redire : sa fiche le porte.')}</label>
@@ -62,7 +64,7 @@ document.addEventListener('click', async e => {
     if (a === 'animer') { DEP = id + '/' + el.dataset.n; rendre(); const d = $('[data-sec="court-nouv"]'); d.open = true; $('#kt').value = c.titre; $('#kl').value = c.loras.join(', '); d.scrollIntoView(); return; }
     if (a === 'sansdep') { DEP = ''; rendre(); return; }
     if (a === 'lancer' || a === 'epreuves') {
-      const r = await api('/api/c/lancer', {epreuves: a === 'epreuves' ? 4 : 0, depart: a === 'lancer' ? DEP : '', personnage: $('#kp').value, titre: $('#kt').value, image: $('#ki').value, clips: $$('[data-clip]').map(x => x.value.trim()).filter(Boolean),
+      const r = await api('/api/c/lancer', {epreuves: a === 'epreuves' ? 4 : 0, depart: a === 'lancer' ? DEP : '', moteur: DEP && $('#km') ? $('#km').value : 'wan', son: DEP && $('#ks') ? $('#ks').value : '', personnage: $('#kp').value, titre: $('#kt').value, image: $('#ki').value, clips: $$('[data-clip]').map(x => x.value.trim()).filter(Boolean),
         loras: $('#kl').value.split(/,\s+|,(?=[a-z])/).map(x => x.trim().replace(',', '.')).filter(Boolean), adultes: $('#ka').checked, hd: $('#kh').checked, par: 'proprietaire'});
       toast('Lancé : ' + r.id, true); document.activeElement.blur(); DEP = ''; vue.innerHTML = '';
     } else if (a === 'note') await api('/api/c/noter', {id, note: c.note === +el.dataset.n ? 0 : +el.dataset.n});
