@@ -106,6 +106,9 @@ def create_pod(cfg, name, env=None):
     if spent >= cap:
         raise RuntimeError(f"plafond GPU du jour atteint : {spent} $ depenses sur {cap} $ (reglage : "
                            f"infra.daily_cap_usd ou GPU_DAILY_CAP_USD). Aucun pod cree.")
+    poste = os.environ.get("GIRLS_AI_POSTE", "")  # autre poste que le serveur (ex. "win") : visible dans le nom du pod
+    if poste and name.startswith(PREFIX):
+        name = f"{PREFIX}{poste}-{name[len(PREFIX):]}"
     body = {
         "name": name, "templateId": cfg["template_id"], "image": cfg["image"],
         "cloud": "SECURE", "dataCenterIds": [cfg["data_center"]],

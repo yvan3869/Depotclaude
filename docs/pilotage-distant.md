@@ -33,8 +33,8 @@ Avant chaque lancement, des deux cotes :
 1. `python -m pilot pods` : si un pod `girls-ai-...` existe deja et n'est pas a soi, attendre ou demander.
 2. Cote Windows, etat du studio (file et calcul en cours), sans afficher le jeton :
    `curl.exe -fsS "http://$Env:TS_IP`:8790/api/c/faits?t=$Env:TRIAGE_TOKEN"`
-3. Nommer ses pods `girls-ai-win-...` pour qu'on sache a qui ils sont (le prefixe `girls-ai-` est obligatoire :
-   `reap` ne nettoie que lui).
+3. Cote Windows, poser `$Env:GIRLS_AI_POSTE = "win"` : les pods s'appellent alors `girls-ai-win-...` et on sait a qui
+   ils sont.
 Le poste Windows peut etre eteint : le serveur ne l'attend jamais. Un pod `girls-ai-win-` de plus de deux heures est
 tenu pour orphelin et peut etre supprime par le serveur.
 
