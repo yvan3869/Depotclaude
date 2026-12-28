@@ -1,10 +1,14 @@
 #!/bin/bash
 # Essai de MiniMax H3 (image vers video avec son) sur le disque temporaire du pod : rien ne reste sur le volume.
 # Entrees dans $IN : essais.json (liste de {nom, image, prompt, largeur, hauteur, secondes, turbo, graine}) et les images de depart.
+# Essai « par references » : un essai qui porte "refs" (liste d'images du personnage, 9 au plus, citees <Picture 1>, <Picture 2>… dans le texte) et,
+# facultatif, "ref_video" (video modele du mouvement, 2 a 15 s, citee <Video 1>) et "ref_taille" (match ou max) passe par le modele « ref2va ».
 # Sorties dans $OUT : un .mp4 par essai, object_info.json, durees.txt.
 C=/workspace/runpod-slim/ComfyUI
 B=https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main
-F="diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors vae/minimax_h3_video_vae_int8_convrot.safetensors vae/minimax_h3_audio_vae_fp32.safetensors loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors"
+REF=$(grep -c '"refs"' $IN/essais.json)
+if [ "$REF" -gt 0 ]; then DM=minimax_h3_ref2va_pruned_int8_convrot; LO=minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16; else DM=minimax_h3_fl2va_pruned_int8_convrot; LO=minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16; fi
+F="diffusion_models/$DM.safetensors text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors vae/minimax_h3_video_vae_int8_convrot.safetensors vae/minimax_h3_audio_vae_fp32.safetensors loras/$LO.safetensors"
 LIENS=""
 menage() { for l in $LIENS; do [ -L "$l" ] && rm -f "$l"; done; }
 trap menage EXIT
@@ -31,7 +35,7 @@ def post(p, d):
     except urllib.error.HTTPError as e:
         print("LABO: refus de ComfyUI :", e.read().decode()[:600].replace("\n", " ")); raise
 TYPES = ("MiniMaxH3ImageToVideo", "CreateVideo", "SaveVideo", "UNETLoader", "CLIPLoader", "VAELoader", "LoraLoaderModelOnly", "BasicScheduler", "BasicGuider",
-         "SamplerCustomAdvanced", "RandomNoise", "KSamplerSelect", "VAEDecode", "VAEDecodeAudio", "LoadImage")
+         "SamplerCustomAdvanced", "RandomNoise", "KSamplerSelect", "VAEDecode", "VAEDecodeAudio", "LoadImage", "MiniMaxH3ReferenceToVideo", "LoadVideo", "GetVideoComponents")
 info = {t: get(f"/object_info/{t}").get(t) for t in TYPES}
 json.dump(info, open(f"{OUT}/object_info.json", "w"), indent=1)
 manque = [t for t, v in info.items() if not v]
@@ -50,7 +54,7 @@ def noeud(t, liens, valeurs):
     return {"class_type": t, "inputs": inp}
 SORTIES = [{"format": "auto", "format.codec": "auto"}, {"format": "mp4", "format.codec": "h264", "format.codec.encoding": "auto"}, {"format": "mp4", "format.codec": "auto"}, {"format": "auto"}]
 def graphe(e, image, sortie=0):
-    turbo = bool(e.get("turbo", True))
+    turbo, refs = bool(e.get("turbo", True)), e.get("refs") or []
     n = max(5, round(float(e.get("secondes", 5)) * 24)); n += (5 - n % 17) % 17
     g = {"unet": noeud("UNETLoader", {}, ["minimax_h3_fl2va_pruned_int8_convrot.safetensors", "default"]),
          "clip": noeud("CLIPLoader", {}, ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "minimax", "default"]),
@@ -68,10 +72,30 @@ def graphe(e, image, sortie=0):
          "video": noeud("CreateVideo", {"images": ["dec", 0], "audio": ["son", 0]}, [24, 8, "sRGB", "auto", "none"]),
          "sortie": {"class_type": "SaveVideo", "inputs": {"video": ["video", 0], "filename_prefix": f"girls_ai_labo/{e['nom']}"} | SORTIES[sortie]}}
     g["modele"] = noeud("LoraLoaderModelOnly", {"model": ["unet", 0]}, ["minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0]) if turbo else {"class_type": "UNETLoader", "inputs": g["unet"]["inputs"]}
+    if refs:  # personnage impose par des images de reference, mouvement par une video modele : autre modele, autre noeud, 4 pas en rapide
+        del g["img"]
+        liens = {"clip": ["clip", 0], "vae": ["vae", 0], "audio_vae": ["avae", 0]}
+        for i, f in enumerate(refs[:9]):
+            g[f"ref{i}"] = noeud("LoadImage", {}, [f"girls_ai_labo_{f}"])
+            liens[f"ref_images.ref_image_{i}"] = [f"ref{i}", 0]
+        if e.get("ref_video"):
+            g["rv"] = noeud("LoadVideo", {}, [f"girls_ai_labo_{e['ref_video']}"])
+            g["rvc"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["rv", 0]}}
+            liens["ref_videos.ref_video_0"] = ["rvc", 0]
+        g["i2v"] = noeud("MiniMaxH3ReferenceToVideo", liens, [e["prompt"], int(e.get("largeur", 480)), int(e.get("hauteur", 832)), n, e.get("ref_taille", "match")])
+        for k in ("unet", "modele"):
+            if g[k]["class_type"] == "UNETLoader":
+                g[k]["inputs"] = dict(g[k]["inputs"], unet_name="minimax_h3_ref2va_pruned_int8_convrot.safetensors")
+        if turbo:
+            g["modele"]["inputs"]["lora_name"] = "minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+            g["sig"] = noeud("BasicScheduler", {"model": ["modele", 0]}, ["simple", 4, 1.0])
     return g
 durees = []
 for e in json.load(open(f"{IN}/essais.json")):
-    shutil.copy(f"{IN}/{e['image']}", f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{e['image']}")
+    poses = [e["image"]] if not e.get("refs") else list(e["refs"][:9]) + ([e["ref_video"]] if e.get("ref_video") else [])
+    e.setdefault("image", poses[0])
+    for f in poses:
+        shutil.copy(f"{IN}/{f}", f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{f}")
     t = time.time()
     try:
         for k in range(len(SORTIES)):  # l'enregistrement de la video a plusieurs ecritures possibles : le calcul reste en memoire, seul ce noeud est rejoue
@@ -102,14 +126,15 @@ for e in json.load(open(f"{IN}/essais.json")):
                         src = os.path.join("/workspace/runpod-slim/ComfyUI/output", f.get("subfolder", ""), f["filename"])
                         shutil.move(src, f"{OUT}/{e['nom']}{os.path.splitext(src)[1]}"); fait = True
         d = round(time.time() - t)
-        durees.append(f"{e['nom']} : {d} s, {'turbo 8 pas' if e.get('turbo', True) else '20 pas'}, {e.get('largeur', 480)}x{e.get('hauteur', 832)}, {e.get('secondes', 5)} s de video, fichier {'oui' if fait else 'NON'}")
+        durees.append(f"{e['nom']} : {d} s, {('turbo 4 pas' if e.get('refs') else 'turbo 8 pas') if e.get('turbo', True) else '20 pas'}{', ' + str(len(e['refs'][:9])) + ' image(s) de reference' if e.get('refs') else ''}{', video modele' if e.get('ref_video') else ''}, {e.get('largeur', 480)}x{e.get('hauteur', 832)}, {e.get('secondes', 5)} s de video, fichier {'oui' if fait else 'NON'}")
         print(f"LABO: {durees[-1]}", flush=True)
     except Exception as x:
         durees.append(f"{e['nom']} : ECHEC {str(x)[:500]}")
         print(f"LABO: {durees[-1]}", flush=True)
     finally:
-        try: os.remove(f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{e['image']}")
-        except OSError: pass
+        for f in poses:
+            try: os.remove(f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{f}")
+            except OSError: pass
 open(f"{OUT}/durees.txt", "w").write("\n".join(durees) + "\n")
 PY
 python3 $LABO_TMP/essai.py
