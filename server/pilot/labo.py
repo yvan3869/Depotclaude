@@ -14,7 +14,7 @@ from . import runpod
 PREFIX = "girls-ai-"
 D = "girls-ai-labo"   # sur le volume : le script, son journal, ses sorties (petits fichiers), efface au lancement suivant
 RUN = """#!/bin/bash
-export OUT=/workspace/%(d)s/out LABO_TMP=/root/girls-ai-labo
+export OUT=/workspace/%(d)s/out IN=/workspace/%(d)s/in LABO_TMP=/root/girls-ai-labo
 rm -rf $OUT; mkdir -p $OUT $LABO_TMP
 bash /workspace/%(d)s/script.sh
 """
@@ -73,6 +73,13 @@ def lancer(a, cfg, log):
         else:
             raise RuntimeError(f"dossier {D} inaccessible sur le volume")
         api("PUT", f"contents/{D}/script.sh", {"type": "file", "format": "text", "content": script})
+        try:
+            api("PUT", f"contents/{D}/in", {"type": "directory"}, essais=1, retries=1)
+        except Exception:
+            pass
+        for f in a.fichier or []:  # fichiers d'entree du script (images de depart, liste d'essais) : dans /workspace/girls-ai-labo/in/
+            f = Path(f)
+            api("PUT", f"contents/{D}/in/{f.name}", {"type": "file", "format": "base64", "content": base64.b64encode(f.read_bytes()).decode()}, timeout=300)
         api("PUT", f"contents/{D}/run.sh", {"type": "file", "format": "text", "content": RUN % {"d": D}})
         for x in ("fin", "run.log"):
             try:

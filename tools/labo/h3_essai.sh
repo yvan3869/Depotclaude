@@ -1,0 +1,110 @@
+#!/bin/bash
+# Essai de MiniMax H3 (image vers video avec son) sur le disque temporaire du pod : rien ne reste sur le volume.
+# Entrees dans $IN : essais.json (liste de {nom, image, prompt, largeur, hauteur, secondes, turbo, graine}) et les images de depart.
+# Sorties dans $OUT : un .mp4 par essai, object_info.json, durees.txt.
+C=/workspace/runpod-slim/ComfyUI
+B=https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main
+F="diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors vae/minimax_h3_video_vae_int8_convrot.safetensors vae/minimax_h3_audio_vae_fp32.safetensors loras/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors"
+LIENS=""
+menage() { for l in $LIENS; do [ -L "$l" ] && rm -f "$l"; done; }
+trap menage EXIT
+T0=$(date +%s)
+for f in $F; do
+  mkdir -p $LABO_TMP/$(dirname $f)
+  ( curl -s -L --retry 5 -C - -o $LABO_TMP/$f $B/$f ) &
+done
+wait
+for f in $F; do
+  [ -s $LABO_TMP/$f ] || { echo "LABO: ARRET, fichier absent : $f"; exit 3; }
+  ln -s $LABO_TMP/$f $C/models/$f && LIENS="$LIENS $C/models/$f"
+done
+echo "LABO: modeles telecharges en $(( $(date +%s) - T0 )) s ($(du -s -BG $LABO_TMP | cut -f1))"
+for i in $(seq 60); do curl -s -m 5 -o /dev/null http://127.0.0.1:8188/system_stats && break; sleep 5; done
+cat > $LABO_TMP/essai.py <<'PY'
+import json, os, shutil, sys, time, urllib.request, uuid
+U, OUT, IN = "http://127.0.0.1:8188", os.environ["OUT"], os.environ["IN"]
+def get(p):
+    return json.load(urllib.request.urlopen(U + p, timeout=60))
+def post(p, d):
+    try:
+        return json.load(urllib.request.urlopen(urllib.request.Request(U + p, data=json.dumps(d).encode(), headers={"Content-Type": "application/json"}), timeout=120))
+    except urllib.error.HTTPError as e:
+        print("LABO: refus de ComfyUI :", e.read().decode()[:600].replace("\n", " ")); raise
+TYPES = ("MiniMaxH3ImageToVideo", "CreateVideo", "SaveVideo", "UNETLoader", "CLIPLoader", "VAELoader", "LoraLoaderModelOnly", "BasicScheduler", "BasicGuider",
+         "SamplerCustomAdvanced", "RandomNoise", "KSamplerSelect", "VAEDecode", "VAEDecodeAudio", "LoadImage")
+info = {t: get(f"/object_info/{t}").get(t) for t in TYPES}
+json.dump(info, open(f"{OUT}/object_info.json", "w"), indent=1)
+manque = [t for t, v in info.items() if not v]
+if manque:
+    print("LABO: ARRET, noeuds absents de ce ComfyUI :", manque); sys.exit(4)
+def noeud(t, liens, valeurs):
+    """Remplit les entrees d'un noeud : les liens par leur nom, puis les valeurs dans l'ordre des entrees restantes (celui de l'interface)."""
+    spec, inp, v = info[t]["input"], dict(liens), list(valeurs)
+    for nom, s in list((spec.get("required") or {}).items()) + list((spec.get("optional") or {}).items()):
+        if nom in inp:
+            continue
+        ty = s[0]
+        if isinstance(ty, list) or ty in ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"):
+            if v:
+                inp[nom] = v.pop(0)
+    return {"class_type": t, "inputs": inp}
+def graphe(e, image):
+    turbo = bool(e.get("turbo", True))
+    n = max(5, round(float(e.get("secondes", 5)) * 24)); n += (5 - n % 17) % 17
+    g = {"unet": noeud("UNETLoader", {}, ["minimax_h3_fl2va_pruned_int8_convrot.safetensors", "default"]),
+         "clip": noeud("CLIPLoader", {}, ["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "minimax", "default"]),
+         "vae": noeud("VAELoader", {}, ["minimax_h3_video_vae_int8_convrot.safetensors"]),
+         "avae": noeud("VAELoader", {}, ["minimax_h3_audio_vae_fp32.safetensors"]),
+         "img": noeud("LoadImage", {}, [image]),
+         "i2v": noeud("MiniMaxH3ImageToVideo", {"clip": ["clip", 0], "vae": ["vae", 0], "first_frame": ["img", 0]}, [e["prompt"], int(e.get("largeur", 480)), int(e.get("hauteur", 832)), n]),
+         "bruit": noeud("RandomNoise", {}, [int(e.get("graine", 42))]),
+         "ech": noeud("KSamplerSelect", {}, ["res_multistep"]),
+         "sig": noeud("BasicScheduler", {"model": ["modele", 0]}, ["simple", 8 if turbo else 20, 1.0]),
+         "guide": noeud("BasicGuider", {"model": ["modele", 0], "conditioning": ["i2v", 0]}, []),
+         "calc": noeud("SamplerCustomAdvanced", {"noise": ["bruit", 0], "guider": ["guide", 0], "sampler": ["ech", 0], "sigmas": ["sig", 0], "latent_image": ["i2v", 1]}, []),
+         "dec": noeud("VAEDecode", {"samples": ["calc", 0], "vae": ["vae", 0]}, []),
+         "son": noeud("VAEDecodeAudio", {"samples": ["calc", 0], "vae": ["avae", 0]}, []),
+         "video": noeud("CreateVideo", {"images": ["dec", 0], "audio": ["son", 0]}, [24, 8, "sRGB", "auto", "none"]),
+         "sortie": noeud("SaveVideo", {"video": ["video", 0]}, [f"girls_ai_labo/{e['nom']}", "auto", "auto", "auto"])}
+    g["modele"] = noeud("LoraLoaderModelOnly", {"model": ["unet", 0]}, ["minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", 1.0]) if turbo else {"class_type": "UNETLoader", "inputs": g["unet"]["inputs"]}
+    return g
+durees = []
+for e in json.load(open(f"{IN}/essais.json")):
+    shutil.copy(f"{IN}/{e['image']}", f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{e['image']}")
+    t = time.time()
+    try:
+        pid = post("/prompt", {"prompt": graphe(e, f"girls_ai_labo_{e['image']}"), "client_id": uuid.uuid4().hex})["prompt_id"]
+        while True:
+            time.sleep(5)
+            h = get(f"/history/{pid}").get(pid)
+            if h and (h.get("status") or {}).get("completed") is not None or h and h.get("outputs"):
+                break
+            if time.time() - t > 2400:
+                raise RuntimeError("delai depasse")
+        st = h.get("status") or {}
+        if st.get("status_str") == "error":
+            msg = [m for m in st.get("messages") or [] if m and m[0] == "execution_error"]
+            raise RuntimeError(json.dumps(msg[-1][1] if msg else st)[:700])
+        fait = False
+        for o in (h.get("outputs") or {}).values():
+            for k in o.values():
+                for f in k if isinstance(k, list) else []:
+                    if isinstance(f, dict) and str(f.get("filename", "")).endswith((".mp4", ".webm", ".mkv")):
+                        src = os.path.join("/workspace/runpod-slim/ComfyUI/output", f.get("subfolder", ""), f["filename"])
+                        shutil.move(src, f"{OUT}/{e['nom']}{os.path.splitext(src)[1]}"); fait = True
+        d = round(time.time() - t)
+        durees.append(f"{e['nom']} : {d} s, {'turbo 8 pas' if e.get('turbo', True) else '20 pas'}, {e.get('largeur', 480)}x{e.get('hauteur', 832)}, {e.get('secondes', 5)} s de video, fichier {'oui' if fait else 'NON'}")
+        print(f"LABO: {durees[-1]}", flush=True)
+    except Exception as x:
+        durees.append(f"{e['nom']} : ECHEC {str(x)[:500]}")
+        print(f"LABO: {durees[-1]}", flush=True)
+    finally:
+        try: os.remove(f"/workspace/runpod-slim/ComfyUI/input/girls_ai_labo_{e['image']}")
+        except OSError: pass
+open(f"{OUT}/durees.txt", "w").write("\n".join(durees) + "\n")
+PY
+python3 $LABO_TMP/essai.py
+R=$?
+nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader > $OUT/memoire.txt
+rmdir $C/output/girls_ai_labo 2>/dev/null
+exit $R
