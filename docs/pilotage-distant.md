@@ -6,6 +6,7 @@ depenses) ; le poste Windows peut lancer ses propres pods avec le meme code et l
 ## 1. Le code
 - Depot `Depotclaude`, branche `claude/synthetic-artificial-woman-xmbnp0`. Tout le pilote est dans `server/pilot/`
   (Python 3.11+, une seule dependance : `pip install pyyaml` ; `ffmpeg` dans le PATH pour les montages).
+- Clonage : par HTTPS avec `gh` connecte si le poste n'a pas de cle SSH GitHub (cas de chrysoperla).
 - Reglages non secrets dans `persona/production.yaml` (modele de pod, volume `lea-models`, cartes, plafond).
 - A lire avant de lancer : `docs/agents.md` (regles), `server/pilot/labo.py` et `tools/labo/*.sh` (essais sur un pod
   ephemere), `docs/journal-projet.md` (ce qui a ete fait, mesures, couts).
@@ -26,7 +27,8 @@ Depuis `server\` : `python -m pilot <commande>`.
 - `pods` : pods du compte. `depenses` : depense du jour vue de ce poste. `reap` : supprime les pods du projet trop anciens.
 - `labo <script.sh> --out <dossier> --disque 100 --delai 45 --fichier <entree>` : pod ephemere, modeles sur son disque
   temporaire, fichiers rapportes, pod toujours supprime. Exemples : `tools/labo/h3_essai.sh`, `tools/labo/ltx25_essai.sh`.
-- Sous Windows le pilote n'a ete essaye par personne : verifier d'abord `pods` (ne coute rien), puis un `labo` court.
+- Sous Windows (29/12/2026, Python 3.12) : `pods` et `depenses` repondent ; aucun `labo` encore lance de ce poste.
+  `ffmpeg` absent du PATH de chrysoperla : a installer avant un montage.
 
 ## 4. Ne pas se marcher dessus
 Avant chaque lancement, des deux cotes :
